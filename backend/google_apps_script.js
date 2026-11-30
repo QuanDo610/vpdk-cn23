@@ -247,7 +247,7 @@ function seedAccountsOnly() {
   }
 
   // Nếu sheet mới tạo hoặc trống, khởi tạo hàng tiêu đề chuẩn 10 cột theo đúng thứ tự
-  // 1: Họ và tên | 2: Username | 3: Mật khẩu | 4: Chức danh / Chức vụ | 5: Số điện thoại | 6: Đơn vị / Bộ phận | 7: Số CCCD | 8: Trạng thái | 9: Vai trò | 10: Ngày tạo
+  // 1: Họ và tên | 2: Username | 3: Mật khẩu | 4: Chức danh / Chức vụ | 5: Số điện thoại | 6: Đơn vị / Bộ phận | 7: Số CCCD | 8: Trạng thái | 9: Vai trò | 10: Ngày sinh
   if (sheetUsers.getLastRow() === 0) {
     const headers = [
       "Họ và tên",
@@ -259,7 +259,7 @@ function seedAccountsOnly() {
       "Số CCCD",
       "Trạng thái",
       "Vai trò",
-      "Ngày tạo"
+      "Ngày sinh"
     ];
     sheetUsers.appendRow(headers);
 
@@ -273,6 +273,7 @@ function seedAccountsOnly() {
     sheetUsers.getRange("C:C").setNumberFormat("@"); // Mật khẩu
     sheetUsers.getRange("E:E").setNumberFormat("@"); // Số điện thoại
     sheetUsers.getRange("G:G").setNumberFormat("@"); // Số CCCD
+    sheetUsers.getRange("J:J").setNumberFormat("@"); // Ngày sinh
     sheetUsers.autoResizeColumns(1, 10);
   }
 }
@@ -1064,56 +1065,27 @@ function doGet(e) {
         if (colStatus === -1) colStatus = 7;
         let colRole = headers.findIndex(function(h) { return h.includes("vai trò") || h.includes("quyền") || h.includes("role"); });
         if (colRole === -1) colRole = 8;
-        let colDate = headers.findIndex(function(h) { return h.includes("ngày tạo") || h.includes("date"); });
-        if (colDate === -1) colDate = 9;
+        let colBirth = headers.findIndex(function(h) {
+          return h.includes("ngày sinh") || h.includes("sinh nhật") || h.includes("năm sinh") ||
+                 h.includes("birthday") || h.includes("birth") || h.includes("dob") ||
+                 h.includes("ngày tạo") || h.includes("date");
+        });
+        if (colBirth === -1) colBirth = 9;
         const colEmail = headers.findIndex(function(h) { return h.includes("email") || h.includes("mail"); });
+        const colAvatar = headers.findIndex(function(h) {
+          return h.includes("hình ảnh") || h.includes("ảnh thẻ") || h.includes("avatar") || h.includes("photo");
+        });
 
         const knownCols = {};
-        [colName, colUsername, colPass, colPos, colPhone, colDept, colCccd, colStatus, colRole, colDate, colEmail].forEach(function(idx) {
+        [colName, colUsername, colPass, colPos, colPhone, colDept, colCccd, colStatus, colRole, colBirth, colEmail, colAvatar].forEach(function(idx) {
           if (idx >= 0) knownCols[idx] = true;
         });
 
-        // Kiểm tra quyền xem nhân sự đã nghỉ việc khi truy vấn cho phân hệ HRM
-        // Chỉ IT (quandtm), Giám đốc, và Nguyễn Thị Bích Tuyền (tuyenntb) được xem trạng thái nghỉ việc
-        let allowInactive = true;
-        if ((params.scope || "").toString().trim().toLowerCase() === "hrm") {
-          allowInactive = false;
-          const vUser = (params.viewerUsername || "").toString().trim().toLowerCase();
-          const vPhone = (params.viewerPhone || "").toString().replace(/^'+/, "").replace(/[\s.\-]+/g, "").replace(/^0+/, "");
-          const vName = removeVietnameseTones((params.viewerFullname || "").toString()).toLowerCase().trim();
-
-          if (
-            vUser === "quandtm" || vUser === "admin" || vPhone === "973807027" || vName.includes("do trong minh quan") ||
-            vUser === "tuyenntb" || vPhone === "909736435" || vName.includes("nguyen thi bich tuyen")
-          ) {
-            allowInactive = true;
-          } else if (vUser || vPhone || vName) {
-            for (let k = 1; k < data.length; k++) {
-              const kr = data[k];
-              const kName = (kr[colName] || "").trim();
-              const kUser = ((kr[colUsername] || "").trim() || generateUsernameFromFullname(kName)).toLowerCase();
-              const kPhone = (kr[colPhone] || "").replace(/^'+/, "").replace(/[\s.\-]+/g, "").replace(/^0+/, "");
-              const kPos = removeVietnameseTones((kr[colPos] || "").toString()).toLowerCase().trim();
-              const kNameNorm = removeVietnameseTones(kName).toLowerCase().trim();
-              const isViewerRow = (vUser && kUser === vUser) || (vPhone && kPhone === vPhone) || (vName && kNameNorm === vName);
-              if (isViewerRow) {
-                if ((kPos.includes("giam doc") && !kPos.includes("pho")) || kPos.includes("quan tri vien it")) {
-                  allowInactive = true;
-                }
-                break;
-              }
-            }
-          }
-        }
-
+        // Toàn bộ cán bộ đã đăng nhập đều được xem đầy đủ danh sách nhân sự (gồm cả Đang làm việc và Đã nghỉ)
         for (let i = 1; i < data.length; i++) {
           const r = data[i];
           const name = (r[colName] || "").trim();
           if (!name && !r[colPhone] && !r[colUsername]) continue;
-          const rowStatus = (r[colStatus] || "Đang làm việc").trim();
-          const rowStatusNorm = removeVietnameseTones(rowStatus).toLowerCase();
-          const isRowInactive = rowStatusNorm.includes("da nghi") || rowStatusNorm.includes("nghi viec") || rowStatusNorm.includes("thoi viec");
-          if (!allowInactive && isRowInactive) continue;
           const uName = (r[colUsername] || "").trim() || generateUsernameFromFullname(name);
 
           // Thu thập thêm các cột mở rộng không nhạy cảm nếu Sheet có thêm (tuyệt đối chặn CCCD/mật khẩu)
@@ -1146,8 +1118,9 @@ function doGet(e) {
             department: (r[colDept] || "Chi nhánh số 23").trim(),
             status: (r[colStatus] || "Đang làm việc").trim(),
             role: (r[colRole] && r[colRole].toLowerCase().includes("admin")) ? "admin" : "user",
-            createdDate: (colDate !== -1 && r[colDate]) ? r[colDate].trim() : "",
+            birthDate: (colBirth !== -1 && r[colBirth]) ? r[colBirth].replace(/^'+/, "").trim() : "",
             email: (colEmail !== -1 && r[colEmail]) ? r[colEmail].trim() : "",
+            avatarUrl: (colAvatar !== -1 && r[colAvatar]) ? r[colAvatar].trim() : "",
             extraFields: extraFields
           });
         }
@@ -1289,8 +1262,7 @@ function doPost(e) {
         }
       }
 
-      const now = new Date();
-      const dateStr = Utilities.formatDate(now, "Asia/Ho_Chi_Minh", "dd/MM/yyyy");
+      const birthDate = (body.birthDate || body.ngaySinh || "").toString().trim();
       sheetUsers.appendRow([
         fullname,                         // 0. Họ và tên
         username,                         // 1. Username
@@ -1301,7 +1273,7 @@ function doPost(e) {
         "'" + cccd,                       // 6. Số CCCD
         "Đang làm việc",                  // 7. Trạng thái
         "user",                           // 8. Vai trò
-        dateStr                           // 9. Ngày tạo
+        birthDate ? ("'" + birthDate) : "" // 9. Ngày sinh
       ]);
 
       return jsonResponse({
@@ -1399,7 +1371,7 @@ function handleLogin(identifier, password, ss) {
     }
 
     // Tự động nhận diện các cột theo tiêu đề (nếu có), dự phòng theo thứ tự chuẩn mới:
-    // 0: Họ và tên | 1: Username | 2: Mật khẩu | 3: Chức danh / Chức vụ | 4: Số điện thoại | 5: Đơn vị / Bộ phận | 6: Số CCCD | 7: Trạng thái | 8: Vai trò | 9: Ngày tạo
+    // 0: Họ và tên | 1: Username | 2: Mật khẩu | 3: Chức danh / Chức vụ | 4: Số điện thoại | 5: Đơn vị / Bộ phận | 6: Số CCCD | 7: Trạng thái | 8: Vai trò | 9: Ngày sinh
     const headers = data[0].map(function(h) { return (h || "").toString().trim().toLowerCase(); });
     
     let colName = headers.findIndex(function(h) { return h.includes("họ và tên") || h.includes("họ tên") || h.includes("fullname") || h.includes("tên cán bộ"); });
@@ -1429,8 +1401,12 @@ function handleLogin(identifier, password, ss) {
     let colRole = headers.findIndex(function(h) { return h.includes("vai trò") || h.includes("quyền") || h.includes("role"); });
     if (colRole === -1) colRole = 8;
 
-    let colDate = headers.findIndex(function(h) { return h.includes("ngày tạo") || h.includes("thời gian") || h.includes("date"); });
-    if (colDate === -1) colDate = 9;
+    let colBirth = headers.findIndex(function(h) {
+      return h.includes("ngày sinh") || h.includes("sinh nhật") || h.includes("năm sinh") ||
+             h.includes("birthday") || h.includes("birth") || h.includes("dob") ||
+             h.includes("ngày tạo") || h.includes("thời gian") || h.includes("date");
+    });
+    if (colBirth === -1) colBirth = 9;
 
     let matchedUser = null;
     let identifierFound = false;
@@ -1507,7 +1483,7 @@ function handleLogin(identifier, password, ss) {
             status: rowStatus,
             role: rowRole,
             cccd: rowCccd,
-            createdDate: (colDate !== -1 ? (data[i][colDate] || "") : "")
+            birthDate: (colBirth !== -1 ? (data[i][colBirth] || "").toString().replace(/^'+/, "").trim() : "")
           };
           break;
         }

@@ -28,10 +28,17 @@
 
   // Danh sách từ khóa trường nhạy cảm tuyệt đối không lưu và không hiển thị
   const SENSITIVE_FIELD_PATTERN = /cccd|can_cuoc|căn cước|cmnd|password|mat_khau|mật khẩu|^pass$/i;
+  const BIRTH_FIELD_PATTERN = /ngày sinh|ngay_sinh|ngaysinh|sinh nhật|năm sinh|birthday|birth_?date|^dob$/i;
+  const AVATAR_FIELD_PATTERN = /hình ảnh|hinh_anh|ảnh thẻ|anh_the|avatar|photo/i;
+
+  const STAFF_AVATAR_BASE_PATH = "assets/images/staff/";
+  const STAFF_AVATAR_MANIFEST_URL = `${STAFF_AVATAR_BASE_PATH}manifest.json`;
 
   // State bất biến từ server & mảng hiển thị
   let rawServerUsers = [];
   let filteredUsers = [];
+  let staffAvatarMap = {};
+  let avatarManifestPromise = null;
   let currentViewMode = "grid"; // "grid" | "table"
   let isLoading = false;
 
@@ -70,6 +77,7 @@
     // Danh bạ nhân sự (KPI, tìm kiếm, lọc)
     DOM.statTotalUsers = document.getElementById("statTotalUsers");
     DOM.statActiveUsers = document.getElementById("statActiveUsers");
+    DOM.statActiveSub = document.getElementById("statActiveSub");
     DOM.statDeptCount = document.getElementById("statDeptCount");
     DOM.statFilteredUsers = document.getElementById("statFilteredUsers");
     DOM.statLastSync = document.getElementById("statLastSync");
@@ -449,14 +457,123 @@
     return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
   }
 
+  function generateUsernameFromFullname(fullname) {
+    const clean = removeVietnameseTones(fullname || "");
+    if (!clean) return "";
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return "";
+    if (parts.length === 1) return parts[0];
+    const lastName = parts[parts.length - 1];
+    const initials = parts.slice(0, -1).map((p) => p.charAt(0)).join("");
+    return lastName + initials;
+  }
+
+  function isSafeAvatarUrl(url) {
+    if (!url || typeof url !== "string") return false;
+    const trimmed = url.trim();
+    if (!trimmed) return false;
+    return (
+      trimmed.startsWith("https://") ||
+      trimmed.startsWith("http://") ||
+      trimmed.startsWith("assets/") ||
+      trimmed.startsWith("./assets/")
+    );
+  }
+
+  function parseAvatarManifestObject(data) {
+    const nextMap = {};
+    if (data && typeof data === "object") {
+      Object.keys(data).forEach((key) => {
+        const normKey = String(key || "").trim().toLowerCase();
+        const fileName = String(data[key] || "").trim();
+        if (normKey && fileName && /^[a-z0-9_.-]+$/i.test(fileName)) {
+          nextMap[normKey] = `${STAFF_AVATAR_BASE_PATH}${fileName}`;
+        }
+      });
+    }
+    return nextMap;
+  }
+
+  function loadAvatarManifest() {
+    // Ưu tiên nạp đồng bộ từ assets/images/staff/manifest.js (hoạt động cả file:// lẫn http://)
+    if (typeof window.STAFF_AVATAR_MANIFEST === "object" && window.STAFF_AVATAR_MANIFEST !== null) {
+      staffAvatarMap = parseAvatarManifestObject(window.STAFF_AVATAR_MANIFEST);
+      avatarManifestPromise = Promise.resolve(staffAvatarMap);
+      return avatarManifestPromise;
+    }
+
+    if (avatarManifestPromise) return avatarManifestPromise;
+
+    // Dự phòng nạp JSON qua fetch nếu chạy trên HTTP/HTTPS
+    if (window.location && window.location.protocol === "file:") {
+      avatarManifestPromise = Promise.resolve(staffAvatarMap);
+      return avatarManifestPromise;
+    }
+
+    avatarManifestPromise = fetch(STAFF_AVATAR_MANIFEST_URL)
+      .then((res) => (res.ok ? res.json() : {}))
+      .then((data) => {
+        staffAvatarMap = parseAvatarManifestObject(data);
+        return staffAvatarMap;
+      })
+      .catch(() => {
+        return staffAvatarMap;
+      });
+    return avatarManifestPromise;
+  }
+
+  function getStaffAvatarUrl(user) {
+    if (!user || typeof user !== "object") return "";
+    if (isSafeAvatarUrl(user.avatarUrl)) {
+      return user.avatarUrl.trim();
+    }
+    const uname = String(user.username || "").trim().toLowerCase();
+    if (uname && staffAvatarMap[uname]) {
+      return staffAvatarMap[uname];
+    }
+    const derived = generateUsernameFromFullname(user.fullname || "");
+    if (derived && staffAvatarMap[derived]) {
+      return staffAvatarMap[derived];
+    }
+    return "";
+  }
+
+  function buildAvatarInnerHtml(user) {
+    const initials = escapeHtml(getInitials(user && user.fullname));
+    const avatarUrl = getStaffAvatarUrl(user);
+    if (!avatarUrl) {
+      return `<span class="hrm-avatar-fallback">${initials}</span>`;
+    }
+    return `
+      <img
+        class="hrm-avatar-img"
+        src="${escapeHtml(avatarUrl)}"
+        alt="Ảnh thẻ ${escapeHtml((user && user.fullname) || "cán bộ")}"
+        loading="lazy"
+        decoding="async"
+      >
+      <span class="hrm-avatar-fallback hidden">${initials}</span>
+    `;
+  }
+
+  function handleAvatarImageError(event) {
+    const target = event.target;
+    if (!target || target.tagName !== "IMG" || !target.classList.contains("hrm-avatar-img")) {
+      return;
+    }
+    target.classList.add("hidden");
+    const parent = target.parentElement;
+    if (parent) {
+      const fallback = parent.querySelector(".hrm-avatar-fallback");
+      if (fallback) {
+        fallback.classList.remove("hidden");
+      }
+    }
+  }
+
   function isInactiveStatus(statusText) {
     const st = removeVietnameseTones(statusText);
     return st.includes("da nghi") || st.includes("nghi viec") || st.includes("thoi viec");
-  }
-
-  function normalizePhoneDigits(phone) {
-    if (!phone) return "";
-    return String(phone).replace(/^'+/, "").replace(/[\s.\-]+/g, "").replace(/^0+/, "");
   }
 
   function getSessionUser() {
@@ -472,66 +589,24 @@
   }
 
   /**
-   * Phân quyền xem trạng thái nghỉ việc:
-   * CHỈ IT (quandtm/admin), Giám đốc, và Nguyễn Thị Bích Tuyền mới được xem nhân sự đã nghỉ.
-   * Tất cả cán bộ còn lại chỉ xem danh sách đang làm việc.
+   * Toàn bộ cán bộ đã đăng nhập đều được xem đầy đủ danh bạ và tất cả trạng thái (gồm cả Đã nghỉ).
+   * Dữ liệu nhạy cảm (CCCD, mật khẩu) vẫn tuyệt đối bị loại bỏ ở mọi tầng.
    */
-  function canViewInactiveStaff(user) {
-    if (!user || typeof user !== "object") return false;
-    const username = String(user.username || "").trim().toLowerCase();
-    const fullname = removeVietnameseTones(user.fullname || user.name || user.ho_ten || "");
-    const position = removeVietnameseTones(user.position || user.chuc_vu || "");
-    const phone = normalizePhoneDigits(user.phone || user.so_dien_thoai || "");
-    const email = String(user.email || "").trim().toLowerCase();
-
-    // 1. IT Quản trị viên (quandtm / admin)
-    if (
-      username === "quandtm" ||
-      username === "admin" ||
-      phone === "973807027" ||
-      email === "quan.vpdk@gmail.com" ||
-      fullname.includes("do trong minh quan") ||
-      position.includes("quan tri vien it") ||
-      position.includes("it admin")
-    ) {
-      return true;
-    }
-
-    // 2. Giám đốc Chi nhánh (không bao gồm Phó Giám đốc)
-    if (
-      (position.includes("giam doc") && !position.includes("pho")) ||
-      fullname.includes("nguyen chien thang") ||
-      username === "thangnc"
-    ) {
-      return true;
-    }
-
-    // 3. Nguyễn Thị Bích Tuyền
-    if (
-      username === "tuyenntb" ||
-      phone === "909736435" ||
-      fullname.includes("nguyen thi bich tuyen")
-    ) {
-      return true;
-    }
-
-    return false;
+  function canViewInactiveStaff() {
+    return true;
   }
 
   function updateStatusFilterVisibility() {
-    const canViewInactive = canViewInactiveStaff(getSessionUser());
     if (DOM.filterStatusField) {
-      DOM.filterStatusField.classList.toggle("hidden", !canViewInactive);
+      DOM.filterStatusField.classList.remove("hidden");
     }
     if (DOM.hrmFilterControls) {
-      DOM.hrmFilterControls.classList.toggle("no-status-filter", !canViewInactive);
+      DOM.hrmFilterControls.classList.remove("no-status-filter");
     }
-    if (!canViewInactive && DOM.filterStatusSelect) {
-      DOM.filterStatusSelect.value = "ACTIVE";
-    } else if (canViewInactive && DOM.filterStatusSelect && !DOM.filterStatusSelect.value) {
+    if (DOM.filterStatusSelect && !DOM.filterStatusSelect.value) {
       DOM.filterStatusSelect.value = "ALL";
     }
-    return canViewInactive;
+    return true;
   }
 
   function getPositionPriority(positionText) {
@@ -550,7 +625,10 @@
   function sanitizeUserRecord(raw, idx) {
     if (!raw || typeof raw !== "object") return null;
 
+    let extraBirthDate = "";
+    let extraAvatarUrl = "";
     const cleanExtraFields = [];
+
     if (Array.isArray(raw.extraFields)) {
       raw.extraFields.forEach((field) => {
         if (!field || !field.label) return;
@@ -558,6 +636,14 @@
         const valStr = String(field.value || "").trim();
         if (!labelStr || !valStr) return;
         if (SENSITIVE_FIELD_PATTERN.test(labelStr)) return;
+        if (BIRTH_FIELD_PATTERN.test(labelStr)) {
+          if (!extraBirthDate) extraBirthDate = valStr;
+          return;
+        }
+        if (AVATAR_FIELD_PATTERN.test(labelStr)) {
+          if (!extraAvatarUrl && isSafeAvatarUrl(valStr)) extraAvatarUrl = valStr;
+          return;
+        }
         cleanExtraFields.push({ label: labelStr, value: valStr });
       });
     }
@@ -578,6 +664,17 @@
       "status",
       "role",
       "createddate",
+      "birthdate",
+      "birth_date",
+      "ngaysinh",
+      "ngay_sinh",
+      "birthday",
+      "dob",
+      "avatar",
+      "avatarurl",
+      "photo",
+      "hinhanh",
+      "hinh_anh",
       "email",
       "extrafields"
     ]);
@@ -587,9 +684,16 @@
       const val = raw[key];
       if (val !== null && val !== undefined && typeof val !== "object") {
         const strVal = String(val).trim();
-        if (strVal) {
-          cleanExtraFields.push({ label: key, value: strVal });
+        if (!strVal) return;
+        if (BIRTH_FIELD_PATTERN.test(key)) {
+          if (!extraBirthDate) extraBirthDate = strVal;
+          return;
         }
+        if (AVATAR_FIELD_PATTERN.test(key)) {
+          if (!extraAvatarUrl && isSafeAvatarUrl(strVal)) extraAvatarUrl = strVal;
+          return;
+        }
+        cleanExtraFields.push({ label: key, value: strVal });
       }
     });
 
@@ -603,7 +707,21 @@
     const status = String(raw.status || "Đang làm việc").trim() || "Đang làm việc";
     const roleRaw = String(raw.role || "user").trim().toLowerCase();
     const role = roleRaw.includes("admin") ? "admin" : "user";
-    const createdDate = String(raw.createdDate || "").trim();
+    const birthDate = String(
+      raw.birthDate ||
+        raw.birth_date ||
+        raw.ngaySinh ||
+        raw.ngay_sinh ||
+        raw.birthday ||
+        raw.dob ||
+        extraBirthDate ||
+        raw.createdDate ||
+        ""
+    ).trim();
+    const rawAvatar = String(
+      raw.avatarUrl || raw.avatar || raw.photo || raw.hinhAnh || raw.hinh_anh || extraAvatarUrl || ""
+    ).trim();
+    const avatarUrl = isSafeAvatarUrl(rawAvatar) ? rawAvatar : "";
     const email = String(raw.email || "").trim();
 
     return {
@@ -615,7 +733,8 @@
       phone: phone,
       status: status,
       role: role,
-      createdDate: createdDate,
+      birthDate: birthDate,
+      avatarUrl: avatarUrl,
       email: email,
       extraFields: cleanExtraFields,
       _searchText: removeVietnameseTones(`${fullname} ${username} ${position} ${department}`)
@@ -632,13 +751,11 @@
     }
 
     try {
-      const viewer = getSessionUser();
-      const canViewInactive = updateStatusFilterVisibility();
-      const viewerParams = viewer
-        ? `&scope=hrm&viewerUsername=${encodeURIComponent(viewer.username || "")}&viewerPhone=${encodeURIComponent(viewer.phone || "")}&viewerFullname=${encodeURIComponent(viewer.fullname || viewer.name || "")}`
-        : "&scope=hrm";
-
-      const res = await fetch(`${SCRIPT_URL}?action=getUsers&t=${Date.now()}${viewerParams}`);
+      updateStatusFilterVisibility();
+      const [res] = await Promise.all([
+        fetch(`${SCRIPT_URL}?action=getUsers&t=${Date.now()}`),
+        loadAvatarManifest()
+      ]);
       if (!res.ok) {
         throw new Error(`Máy chủ phản hồi mã lỗi ${res.status}`);
       }
@@ -649,8 +766,7 @@
 
       const sanitized = payload.data
         .map((item, idx) => sanitizeUserRecord(item, idx))
-        .filter(Boolean)
-        .filter((u) => canViewInactive || !isInactiveStatus(u.status));
+        .filter(Boolean);
 
       rawServerUsers = sanitized;
       buildDepartmentControls(rawServerUsers);
@@ -738,8 +854,15 @@
 
     // Cập nhật KPI tổng quan
     const activeCount = users.filter((u) => !isInactiveStatus(u.status)).length;
+    const inactiveCount = users.length - activeCount;
     if (DOM.statTotalUsers) DOM.statTotalUsers.textContent = String(users.length);
     if (DOM.statActiveUsers) DOM.statActiveUsers.textContent = String(activeCount);
+    if (DOM.statActiveSub) {
+      DOM.statActiveSub.textContent =
+        inactiveCount > 0
+          ? `Đang công tác • Đã nghỉ: ${inactiveCount}`
+          : "Cán bộ đang công tác";
+    }
     if (DOM.statDeptCount) DOM.statDeptCount.textContent = String(sortedDepts.length);
   }
 
@@ -879,7 +1002,7 @@
       .map((u) => {
         const inactive = isInactiveStatus(u.status);
         const isLeader = getPositionPriority(u.position) <= 4;
-        const initials = escapeHtml(getInitials(u.fullname));
+        const avatarInnerHtml = buildAvatarInnerHtml(u);
         const statusBadgeClass = inactive ? "badge-danger" : "badge-success";
         const roleLabel = u.role === "admin" ? "Quản trị viên" : "Cán bộ";
         const roleBadgeClass = u.role === "admin" ? "badge-warning" : "badge-info";
@@ -887,13 +1010,6 @@
         const phoneHtml = u.phone
           ? `<a href="tel:${escapeHtml(u.phone)}" class="hrm-phone-link">${escapeHtml(u.phone)}</a>`
           : `<span class="text-slate-400">Chưa cập nhật</span>`;
-
-        const copyBtnHtml = u.phone
-          ? `<button type="button" class="hrm-copy-mini-btn no-print" data-action="copy-phone" data-phone="${escapeHtml(u.phone)}" title="Sao chép số điện thoại">
-               <i class="fa-regular fa-copy"></i>
-               <span>Sao chép</span>
-             </button>`
-          : "";
 
         const emailRowHtml = u.email
           ? `<div class="hrm-card-meta-item">
@@ -904,24 +1020,36 @@
              </div>`
           : "";
 
-        const createdRowHtml = u.createdDate
+        const birthRowHtml = u.birthDate
           ? `<div class="hrm-card-meta-item">
                <div class="hrm-card-meta-left">
-                 <i class="fa-regular fa-calendar-check"></i>
-                 <span class="hrm-card-meta-text">Ngày tạo: ${escapeHtml(u.createdDate)}</span>
+                 <i class="fa-solid fa-cake-candles"></i>
+                 <span class="hrm-card-meta-text">Ngày sinh: ${escapeHtml(u.birthDate)}</span>
                </div>
              </div>`
           : "";
 
         return `
-          <article class="hrm-staff-card ${isLeader ? "is-leader" : ""} ${inactive ? "is-inactive" : ""}">
-            <div class="hrm-card-top">
+          <article
+            class="hrm-staff-card ${isLeader ? "is-leader" : ""} ${inactive ? "is-inactive" : ""}"
+            data-action="view-detail"
+            data-uid="${escapeHtml(u.uid)}"
+            role="button"
+            tabindex="0"
+            aria-label="Xem hồ sơ chi tiết ${escapeHtml(u.fullname)}"
+          >
+            <div class="hrm-badge-photo-col">
               <div class="hrm-avatar">
-                <span>${initials}</span>
+                <div class="hrm-avatar-frame">
+                  ${avatarInnerHtml}
+                </div>
                 <span class="hrm-avatar-status-dot ${inactive ? "dot-inactive" : ""}" title="${escapeHtml(u.status)}"></span>
               </div>
+            </div>
+
+            <div class="hrm-badge-info-col">
               <div class="hrm-card-identity">
-                <h3 class="hrm-staff-name">${escapeHtml(u.fullname)}</h3>
+                <h3 class="hrm-staff-name" title="${escapeHtml(u.fullname)}">${escapeHtml(u.fullname)}</h3>
                 <div class="hrm-card-subrow">
                   ${u.username ? `<span class="hrm-username-pill">@${escapeHtml(u.username)}</span>` : ""}
                   <span class="hrm-position-tag">
@@ -930,37 +1058,32 @@
                   </span>
                 </div>
               </div>
-            </div>
 
-            <div class="hrm-card-meta-list">
-              <div class="hrm-card-meta-item">
-                <div class="hrm-card-meta-left">
-                  <i class="fa-solid fa-building-user"></i>
-                  <span class="hrm-card-meta-text" title="${escapeHtml(u.department)}">${escapeHtml(u.department)}</span>
+              <div class="hrm-card-meta-list">
+                <div class="hrm-card-meta-item">
+                  <div class="hrm-card-meta-left">
+                    <i class="fa-solid fa-building-user"></i>
+                    <span class="hrm-card-meta-text" title="${escapeHtml(u.department)}">${escapeHtml(u.department)}</span>
+                  </div>
+                </div>
+
+                <div class="hrm-card-meta-item">
+                  <div class="hrm-card-meta-left">
+                    <i class="fa-solid fa-phone"></i>
+                    ${phoneHtml}
+                  </div>
+                </div>
+
+                ${emailRowHtml}
+                ${birthRowHtml}
+              </div>
+
+              <div class="hrm-card-footer">
+                <div class="hrm-card-badges">
+                  <span class="badge ${statusBadgeClass}">${escapeHtml(u.status)}</span>
+                  <span class="badge ${roleBadgeClass}">${escapeHtml(roleLabel)}</span>
                 </div>
               </div>
-
-              <div class="hrm-card-meta-item">
-                <div class="hrm-card-meta-left">
-                  <i class="fa-solid fa-phone"></i>
-                  ${phoneHtml}
-                </div>
-                ${copyBtnHtml}
-              </div>
-
-              ${emailRowHtml}
-              ${createdRowHtml}
-            </div>
-
-            <div class="hrm-card-footer">
-              <div class="hrm-card-badges">
-                <span class="badge ${statusBadgeClass}">${escapeHtml(u.status)}</span>
-                <span class="badge ${roleBadgeClass}">${escapeHtml(roleLabel)}</span>
-              </div>
-              <button type="button" class="hrm-detail-btn no-print" data-action="view-detail" data-uid="${escapeHtml(u.uid)}">
-                <i class="fa-solid fa-circle-info"></i>
-                <span>Chi tiết</span>
-              </button>
             </div>
           </article>
         `;
@@ -976,26 +1099,24 @@
     const html = users
       .map((u, idx) => {
         const inactive = isInactiveStatus(u.status);
-        const initials = escapeHtml(getInitials(u.fullname));
+        const isLeader = getPositionPriority(u.position) <= 4;
+        const avatarInnerHtml = buildAvatarInnerHtml(u);
         const statusBadgeClass = inactive ? "badge-danger" : "badge-success";
         const roleLabel = u.role === "admin" ? "Quản trị viên" : "Cán bộ";
         const roleBadgeClass = u.role === "admin" ? "badge-warning" : "badge-info";
 
         const phoneCellHtml = u.phone
-          ? `<div class="hrm-table-phone-wrap">
-               <a href="tel:${escapeHtml(u.phone)}" class="hrm-phone-link">${escapeHtml(u.phone)}</a>
-               <button type="button" class="hrm-copy-mini-btn no-print" data-action="copy-phone" data-phone="${escapeHtml(u.phone)}" title="Sao chép SĐT">
-                 <i class="fa-regular fa-copy"></i>
-               </button>
-             </div>`
+          ? `<a href="tel:${escapeHtml(u.phone)}" class="hrm-phone-link">${escapeHtml(u.phone)}</a>`
           : `<span class="text-slate-400">Chưa cập nhật</span>`;
 
         return `
-          <tr>
+          <tr class="hrm-table-row-clickable" data-action="view-detail" data-uid="${escapeHtml(u.uid)}">
             <td>${idx + 1}</td>
             <td>
               <div class="hrm-table-name-cell">
-                <div class="hrm-table-avatar">${initials}</div>
+                <div class="hrm-table-avatar ${isLeader ? "is-leader" : ""}">
+                  ${avatarInnerHtml}
+                </div>
                 <div>
                   <div class="hrm-table-fullname">${escapeHtml(u.fullname)}</div>
                   ${u.username ? `<div class="hrm-table-username">@${escapeHtml(u.username)}</div>` : ""}
@@ -1007,7 +1128,7 @@
             <td>${phoneCellHtml}</td>
             <td><span class="badge ${roleBadgeClass}">${escapeHtml(roleLabel)}</span></td>
             <td><span class="badge ${statusBadgeClass}">${escapeHtml(u.status)}</span></td>
-            <td>${u.createdDate ? escapeHtml(u.createdDate) : "-"}</td>
+            <td>${u.birthDate ? escapeHtml(u.birthDate) : "-"}</td>
             <td class="no-print">
               <button type="button" class="hrm-detail-btn" data-action="view-detail" data-uid="${escapeHtml(u.uid)}">
                 <i class="fa-solid fa-eye"></i>
@@ -1038,7 +1159,7 @@
     const user = rawServerUsers.find((u) => u.uid === uid);
     if (!user || !DOM.modalStaffDetail) return;
 
-    if (DOM.modalStaffAvatar) DOM.modalStaffAvatar.textContent = getInitials(user.fullname);
+    if (DOM.modalStaffAvatar) DOM.modalStaffAvatar.innerHTML = buildAvatarInnerHtml(user);
     if (DOM.modalStaffName) DOM.modalStaffName.textContent = user.fullname;
     if (DOM.modalStaffPosition) {
       DOM.modalStaffPosition.textContent = `${user.position} • ${user.department}`;
@@ -1049,11 +1170,7 @@
     const roleLabel = user.role === "admin" ? "Quản trị viên hệ thống" : "Cán bộ chuyên môn";
 
     const phoneTileContent = user.phone
-      ? `<a href="tel:${escapeHtml(user.phone)}" class="hrm-phone-link">${escapeHtml(user.phone)}</a>
-         <button type="button" class="hrm-copy-mini-btn" data-action="copy-phone" data-phone="${escapeHtml(user.phone)}">
-           <i class="fa-regular fa-copy"></i>
-           <span>Sao chép</span>
-         </button>`
+      ? `<a href="tel:${escapeHtml(user.phone)}" class="hrm-phone-link">${escapeHtml(user.phone)}</a>`
       : `<span class="text-slate-400">Chưa cập nhật</span>`;
 
     const extraTilesHtml = (user.extraFields || [])
@@ -1137,10 +1254,10 @@
 
           <div class="hrm-detail-tile">
             <div class="hrm-detail-label">
-              <i class="fa-regular fa-calendar-check"></i>
-              <span>Ngày tạo tài khoản</span>
+              <i class="fa-solid fa-cake-candles"></i>
+              <span>Ngày sinh</span>
             </div>
-            <div class="hrm-detail-value">${user.createdDate ? escapeHtml(user.createdDate) : "Chưa ghi nhận"}</div>
+            <div class="hrm-detail-value">${user.birthDate ? escapeHtml(user.birthDate) : "Chưa cập nhật"}</div>
           </div>
 
           ${emailTileHtml}
@@ -1163,34 +1280,7 @@
     }
   }
 
-  // ==================== SAO CHÉP & XUẤT EXCEL (CSV) ====================
-  function copyPhoneNumber(phone) {
-    if (!phone) return;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard
-        .writeText(phone)
-        .then(() => showToast(`Đã sao chép số điện thoại: ${phone}`, "success"))
-        .catch(() => fallbackCopy(phone));
-    } else {
-      fallbackCopy(phone);
-    }
-  }
-
-  function fallbackCopy(text) {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.className = "sr-only";
-    document.body.appendChild(ta);
-    ta.select();
-    try {
-      document.execCommand("copy");
-      showToast(`Đã sao chép số điện thoại: ${text}`, "success");
-    } catch (e) {
-      showToast("Không thể sao chép tự động!", "error");
-    }
-    document.body.removeChild(ta);
-  }
-
+  // ==================== XUẤT EXCEL (CSV) ====================
   function sanitizeCsvCell(val) {
     let str = val === null || val === undefined ? "" : String(val);
     if (/^[=+\-@]/.test(str)) {
@@ -1214,7 +1304,7 @@
       "Số điện thoại",
       "Vai trò",
       "Trạng thái",
-      "Ngày tạo"
+      "Ngày sinh"
     ];
 
     const rows = filteredUsers.map((u, idx) => [
@@ -1226,7 +1316,7 @@
       u.phone,
       u.role === "admin" ? "Quản trị viên" : "Cán bộ",
       u.status,
-      u.createdDate
+      u.birthDate
     ]);
 
     const csvLines = [
@@ -1254,7 +1344,7 @@
     if (DOM.searchInput) DOM.searchInput.value = "";
     if (DOM.filterDeptSelect) DOM.filterDeptSelect.value = "ALL";
     if (DOM.filterStatusSelect) {
-      DOM.filterStatusSelect.value = canViewInactiveStaff(getSessionUser()) ? "ALL" : "ACTIVE";
+      DOM.filterStatusSelect.value = "ALL";
     }
     if (DOM.sortUserSelect) DOM.sortUserSelect.value = "SMART";
     applyFilters();
@@ -1396,15 +1486,24 @@
     // Event Delegation trên danh sách thẻ & bảng nhân sự
     if (DOM.hrmContentArea) {
       DOM.hrmContentArea.addEventListener("click", (e) => {
-        const actionBtn = e.target.closest("[data-action]");
-        if (!actionBtn) return;
-        const action = actionBtn.dataset.action;
-        if (action === "copy-phone") {
-          copyPhoneNumber(actionBtn.dataset.phone);
-        } else if (action === "view-detail") {
-          openStaffDetail(actionBtn.dataset.uid);
+        if (e.target.closest("a")) return;
+        const actionEl = e.target.closest("[data-action]");
+        if (!actionEl) return;
+        if (actionEl.dataset.action === "view-detail") {
+          openStaffDetail(actionEl.dataset.uid);
         }
       });
+      DOM.hrmContentArea.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          const card = e.target.closest(".hrm-staff-card[data-action='view-detail']");
+          if (card) {
+            e.preventDefault();
+            openStaffDetail(card.dataset.uid);
+          }
+        }
+      });
+      // Xử lý fallback khi ảnh thẻ không tải được (Capture phase - không dùng inline onerror)
+      DOM.hrmContentArea.addEventListener("error", handleAvatarImageError, true);
     }
 
     // Event Delegation trong Modal chi tiết cán bộ
@@ -1412,13 +1511,9 @@
       DOM.modalStaffDetail.addEventListener("click", (e) => {
         if (e.target === DOM.modalStaffDetail) {
           closeStaffDetail();
-          return;
-        }
-        const actionBtn = e.target.closest("[data-action]");
-        if (actionBtn && actionBtn.dataset.action === "copy-phone") {
-          copyPhoneNumber(actionBtn.dataset.phone);
         }
       });
+      DOM.modalStaffDetail.addEventListener("error", handleAvatarImageError, true);
     }
 
     if (DOM.btnCloseDetailModal) {
@@ -1447,12 +1542,15 @@
     cacheDOM();
     updateStatusFilterVisibility();
     bindEvents();
+    loadAvatarManifest();
     loadUsers(false);
   });
 
   // API công khai cho kiểm thử & tích hợp
   window.FamilyHRM = {
     loadUsers: loadUsers,
+    loadAvatarManifest: loadAvatarManifest,
+    getStaffAvatarUrl: getStaffAvatarUrl,
     applyFilters: applyFilters,
     switchViewMode: switchViewMode,
     switchHrmTab: switchHrmTab,
@@ -1466,11 +1564,10 @@
     sanitizeUserRecord: sanitizeUserRecord,
     canViewInactiveStaff: canViewInactiveStaff,
     setUsersForTest: function (list) {
-      const canViewInactive = updateStatusFilterVisibility();
+      updateStatusFilterVisibility();
       rawServerUsers = (Array.isArray(list) ? list : [])
         .map((item, idx) => sanitizeUserRecord(item, idx))
-        .filter(Boolean)
-        .filter((u) => canViewInactive || !isInactiveStatus(u.status));
+        .filter(Boolean);
       buildDepartmentControls(rawServerUsers);
       applyFilters();
     },

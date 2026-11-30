@@ -9,16 +9,19 @@
   <link rel="stylesheet" href="css/variables.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/utilities.css">
-  <link rel="stylesheet" href="css/hrm.css">
+  <link rel="stylesheet" href="css/hrm.css?v=20261130c">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
   <!-- Rào chắn kiểm soát truy cập (Zero-Trust Route Guard) -->
   <script src="js/auth.js"></script>
   <script>FamilyAuth.requireAuth();</script>
 
+  <!-- Chỉ mục ảnh thẻ nhân sự (tương thích cả file://, localhost và GitHub Pages) -->
+  <script src="assets/images/staff/manifest.js?v=20261130c" defer></script>
+
   <!-- Layout Controller & Logic Phân Hệ HRM (Deferred) -->
   <script src="js/layout.js" defer></script>
-  <script src="js/hrm.js" defer></script>
+  <script src="js/hrm.js?v=20261130c" defer></script>
 </head>
 <body class="antialiased">
 
@@ -911,7 +914,7 @@
           <div class="hrm-kpi-meta">
             <div class="hrm-kpi-label">Đang làm việc</div>
             <div id="statActiveUsers" class="hrm-kpi-value">0</div>
-            <div class="hrm-kpi-sub">Cán bộ đang công tác</div>
+            <div id="statActiveSub" class="hrm-kpi-sub">Cán bộ đang công tác</div>
           </div>
         </div>
 
@@ -940,7 +943,7 @@
 
       <!-- 3. THANH TÌM KIẾM & BỘ LỌC THEO TÊN / PHÒNG BAN -->
       <section class="hrm-filter-panel no-print" aria-label="Tìm kiếm và lọc nhân sự">
-        <div id="hrmFilterControls" class="hrm-filter-controls no-status-filter">
+        <div id="hrmFilterControls" class="hrm-filter-controls">
           <!-- Ô tìm kiếm theo tên -->
           <div class="hrm-filter-field">
             <label for="searchUserInput" class="form-label">
@@ -971,8 +974,8 @@
             </select>
           </div>
 
-          <!-- Bộ lọc trạng thái (Chỉ IT, Giám đốc, Nguyễn Thị Bích Tuyền mới thấy) -->
-          <div id="filterStatusField" class="hrm-filter-field hidden">
+          <!-- Bộ lọc trạng thái (Hiển thị đầy đủ cho toàn thể cán bộ) -->
+          <div id="filterStatusField" class="hrm-filter-field">
             <label for="filterStatusSelect" class="form-label">
               <i class="fa-solid fa-circle-dot"></i> Trạng thái
             </label>
@@ -1074,7 +1077,7 @@
                   <th>Số điện thoại</th>
                   <th>Vai trò</th>
                   <th>Trạng thái</th>
-                  <th>Ngày tạo</th>
+                  <th>Ngày sinh</th>
                   <th class="no-print">Chi tiết</th>
                 </tr>
               </thead>

@@ -686,9 +686,11 @@ class TestRunner:
         has_footer = self.client.evaluate("!!document.getElementById('appFooter')")
         self.assert_true(has_header and has_footer, "HRM: Layout controller nạp Topbar & Footer")
 
-        # Nạp danh sách giả lập có chứa cccd, mật khẩu và 1 nhân sự Đã nghỉ
+        # Nạp danh sách giả lập có chứa cccd, mật khẩu, ngày sinh và 1 nhân sự Đã nghỉ
         hrm_res = self.client.evaluate("""
-            (function() {
+            (async function() {
+                await window.FamilyHRM.loadAvatarManifest();
+
                 const sampleUsers = [
                     {
                         fullname: "Nguyễn Chiến Thắng",
@@ -700,7 +702,7 @@ class TestRunner:
                         role: "admin",
                         cccd: "074088001234",
                         password: "secret",
-                        createdDate: "01/01/2026"
+                        birthDate: "15/05/1978"
                     },
                     {
                         fullname: "Đỗ Trọng Minh Quân",
@@ -711,7 +713,7 @@ class TestRunner:
                         status: "Đang làm việc",
                         role: "admin",
                         cccd: "074095005678",
-                        createdDate: "01/01/2026"
+                        birthDate: "06/10/1995"
                     },
                     {
                         fullname: "Trần Văn Tuấn",
@@ -722,7 +724,7 @@ class TestRunner:
                         status: "Đang làm việc",
                         role: "user",
                         cccd: "074092009999",
-                        createdDate: "02/01/2026"
+                        createdDate: "20/08/1992"
                     },
                     {
                         fullname: "Lê Văn Nghỉ",
@@ -733,16 +735,32 @@ class TestRunner:
                         status: "Đã nghỉ",
                         role: "user",
                         cccd: "074091008888",
-                        createdDate: "03/01/2026"
+                        birthDate: "03/01/1991"
                     }
                 ];
 
+                window.FamilyHRM.switchHrmTab("staff");
                 window.FamilyHRM.setUsersForTest(sampleUsers);
 
                 const cardsCount = document.querySelectorAll('#staffCardGrid .hrm-staff-card').length;
                 const bodyText = document.body.innerText;
                 const hasAnyCccd = bodyText.includes("074088001234") || bodyText.includes("074095005678") || bodyText.includes("074092009999") || bodyText.includes("074091008888");
                 const adminStatusVisible = !document.getElementById('filterStatusField').classList.contains('hidden');
+
+                // Kiểm tra ảnh thẻ, nhãn Ngày sinh, bỏ nút Chi tiết/Sao chép, bấm vào thẻ mở modal
+                const cardImgs = Array.from(document.querySelectorAll('#staffCardGrid .hrm-avatar-img')).map(img => img.getAttribute('src'));
+                const cardText = document.getElementById('staffCardGrid').innerText;
+                const cardHasBirthLabel = cardText.includes("Ngày sinh:") && cardText.includes("15/05/1978") && cardText.includes("20/08/1992");
+                const cardHasOldCreatedLabel = cardText.includes("Ngày tạo:");
+                const cardDetailButtons = document.querySelectorAll('#staffCardGrid .hrm-detail-btn').length;
+                const anyCopyButtons = document.querySelectorAll('[data-action="copy-phone"], .hrm-copy-mini-btn').length;
+
+                // Bấm trực tiếp vào phạm vi thẻ đầu tiên -> mở Modal chi tiết
+                const firstCard = document.querySelector('#staffCardGrid .hrm-staff-card');
+                if (firstCard) firstCard.click();
+                const cardClickOpenedModal = !document.getElementById('modalStaffDetail').classList.contains('hidden');
+                const modalCopyButtons = document.querySelectorAll('#modalStaffDetail [data-action="copy-phone"], #modalStaffDetail .hrm-copy-mini-btn').length;
+                window.FamilyHRM.closeStaffDetail();
 
                 // Tìm theo tên không dấu
                 document.getElementById('searchUserInput').value = "minh quan";
@@ -760,16 +778,21 @@ class TestRunner:
                 window.FamilyHRM.applyFilters();
                 window.FamilyHRM.switchViewMode("table");
                 const tableRowsCount = document.querySelectorAll('#staffTableBody tr').length;
+                const tableHeaderText = document.querySelector('#staffTableWrapper thead').innerText;
+                const tableHasBirthHeader = tableHeaderText.toLowerCase().includes("ngày sinh") && !tableHeaderText.toLowerCase().includes("ngày tạo");
 
                 const firstUid = window.FamilyHRM.getFilteredUsers()[0].uid;
                 window.FamilyHRM.openStaffDetail(firstUid);
                 const modalOpen = !document.getElementById('modalStaffDetail').classList.contains('hidden');
                 const modalText = document.getElementById('modalStaffDetail').innerText;
                 const modalHasCccd = modalText.includes("074088001234") || modalText.includes("074095005678") || modalText.includes("074092009999");
+                const modalHasBirthLabel = modalText.includes("NGÀY SINH") || modalText.includes("Ngày sinh");
+                const modalHasOldCreatedLabel = modalText.includes("Ngày tạo") || modalText.includes("NGÀY TẠO");
+                const modalHasAvatarImg = !!document.querySelector('#modalStaffAvatar img.hrm-avatar-img');
                 window.FamilyHRM.closeStaffDetail();
 
-                // Kiểm tra RBAC xem trạng thái nghỉ việc:
-                // 1. Chuyên viên thường (không được xem Đã nghỉ)
+                // Kiểm tra quyền xem FULL trạng thái (kể cả Đã nghỉ) cho mọi cán bộ:
+                // 1. Chuyên viên thường (được xem đầy đủ cả Đã nghỉ và thấy bộ lọc Trạng thái)
                 FamilyAuth.saveSession({
                     username: "tuantv",
                     fullname: "Trần Văn Tuấn",
@@ -780,9 +803,9 @@ class TestRunner:
                 });
                 window.FamilyHRM.setUsersForTest(sampleUsers);
                 const regularUserVisible = window.FamilyHRM.getRawUsers().map(u => u.username);
-                const regularStatusHidden = document.getElementById('filterStatusField').classList.contains('hidden');
+                const regularStatusVisible = !document.getElementById('filterStatusField').classList.contains('hidden');
 
-                // 2. Phó Giám đốc (không phải Giám đốc, không được xem Đã nghỉ)
+                // 2. Phó Giám đốc (được xem đầy đủ cả Đã nghỉ)
                 FamilyAuth.saveSession({
                     username: "cuongdh",
                     fullname: "Đặng Huy Cường",
@@ -822,31 +845,69 @@ class TestRunner:
                     cardsCount,
                     hasAnyCccd,
                     adminStatusVisible,
+                    cardImgs,
+                    cardHasBirthLabel,
+                    cardHasOldCreatedLabel,
+                    cardDetailButtons,
+                    anyCopyButtons,
+                    cardClickOpenedModal,
+                    modalCopyButtons,
                     searchMatched,
                     deptMatched,
                     tableRowsCount,
+                    tableHasBirthHeader,
                     modalOpen,
                     modalHasCccd,
+                    modalHasBirthLabel,
+                    modalHasOldCreatedLabel,
+                    modalHasAvatarImg,
                     regularUserVisible,
-                    regularStatusHidden,
+                    regularStatusVisible,
                     viceDirVisible,
                     directorVisible,
                     tuyenVisible
                 };
             })()
-        """)
+        """, await_promise=True)
 
-        self.assert_equal(hrm_res.get("cardsCount"), 4, "HRM: IT Admin xem đầy đủ 4 nhân sự (gồm cả Đã nghỉ)")
-        self.assert_true(hrm_res.get("adminStatusVisible"), "HRM: IT Admin thấy bộ lọc Trạng thái")
+        self.assert_equal(hrm_res.get("cardsCount"), 4, "HRM: Hiển thị đầy đủ 4 nhân sự (gồm cả Đã nghỉ)")
+        self.assert_true(hrm_res.get("adminStatusVisible"), "HRM: Hiển thị bộ lọc Trạng thái")
         self.assert_true(not hrm_res.get("hasAnyCccd"), "HRM: Tuyệt đối KHÔNG hiển thị CCCD trên thẻ/bảng")
+        self.assert_true(
+            "assets/images/staff/thangnc.jpg" in hrm_res.get("cardImgs", [])
+            and "assets/images/staff/quandtm.jpg" in hrm_res.get("cardImgs", []),
+            "HRM: Hiển thị ảnh thẻ nhân sự tương ứng trên thẻ hồ sơ",
+            str(hrm_res.get("cardImgs"))
+        )
+        self.assert_true(
+            hrm_res.get("cardHasBirthLabel") and not hrm_res.get("cardHasOldCreatedLabel"),
+            "HRM: Đổi nhãn 'Ngày tạo' thành 'Ngày sinh' trên thẻ hồ sơ (hỗ trợ cả birthDate & fallback createdDate)"
+        )
+        self.assert_equal(hrm_res.get("cardDetailButtons"), 0, "HRM: Đã bỏ nút 'Chi tiết' trên thẻ hồ sơ")
+        self.assert_true(hrm_res.get("cardClickOpenedModal"), "HRM: Bấm trực tiếp vào thẻ tự mở Modal chi tiết")
+        self.assert_true(
+            hrm_res.get("anyCopyButtons") == 0 and hrm_res.get("modalCopyButtons") == 0,
+            "HRM: Đã bỏ hoàn toàn nút & chức năng sao chép SĐT"
+        )
         self.assert_equal(hrm_res.get("searchMatched"), ["quandtm"], "HRM: Tìm kiếm theo tên không dấu chính xác")
         self.assert_equal(hrm_res.get("deptMatched"), ["tuantv", "nghilv"], "HRM: Lọc theo phòng ban chính xác")
         self.assert_equal(hrm_res.get("tableRowsCount"), 4, "HRM: Chế độ xem Bảng hiển thị đủ 4 dòng")
-        self.assert_true(hrm_res.get("modalOpen") and not hrm_res.get("modalHasCccd"), "HRM: Modal chi tiết mở đúng và không chứa CCCD")
-        self.assert_true("nghilv" not in hrm_res.get("regularUserVisible", []) and hrm_res.get("regularStatusHidden"), "HRM RBAC: Chuyên viên thường chỉ thấy Đang làm việc và ẩn lọc Trạng thái")
-        self.assert_true("nghilv" not in hrm_res.get("viceDirVisible", []), "HRM RBAC: Phó Giám đốc không thấy nhân sự Đã nghỉ")
-        self.assert_true("nghilv" in hrm_res.get("directorVisible", []), "HRM RBAC: Giám đốc xem được nhân sự Đã nghỉ")
-        self.assert_true("nghilv" in hrm_res.get("tuyenVisible", []), "HRM RBAC: Nguyễn Thị Bích Tuyền xem được nhân sự Đã nghỉ")
+        self.assert_true(hrm_res.get("tableHasBirthHeader"), "HRM: Cột bảng đã đổi tên thành 'Ngày sinh'")
+        self.assert_true(
+            hrm_res.get("modalOpen")
+            and not hrm_res.get("modalHasCccd")
+            and hrm_res.get("modalHasBirthLabel")
+            and not hrm_res.get("modalHasOldCreatedLabel")
+            and hrm_res.get("modalHasAvatarImg"),
+            "HRM: Modal chi tiết mở đúng, có ảnh thẻ, hiển thị 'Ngày sinh' và không chứa CCCD"
+        )
+        self.assert_true(
+            "nghilv" in hrm_res.get("regularUserVisible", []) and hrm_res.get("regularStatusVisible"),
+            "HRM Full Visibility: Chuyên viên thường xem được toàn bộ nhân sự (gồm Đã nghỉ) và bộ lọc Trạng thái"
+        )
+        self.assert_true("nghilv" in hrm_res.get("viceDirVisible", []), "HRM Full Visibility: Phó Giám đốc xem được nhân sự Đã nghỉ")
+        self.assert_true("nghilv" in hrm_res.get("directorVisible", []), "HRM Full Visibility: Giám đốc xem được nhân sự Đã nghỉ")
+        self.assert_true("nghilv" in hrm_res.get("tuyenVisible", []), "HRM Full Visibility: Nguyễn Thị Bích Tuyền xem được nhân sự Đã nghỉ")
 
     # -------------------------------------------------------------
     # 5. OTHER MODULES INTEGRITY (giao_viec.html & bao_cao_to.html)
