@@ -9,6 +9,7 @@ const LEAVE_SCRIPT_URL =
 
 const LOCAL_LEAVE_CACHE_KEY = "VPDK_CN23_LEAVE_LIST";
 let allLeaves = [];
+let currentFilteredLeaves = [];
 let currentLeaveUser = null;
 
 function getLoggedUser() {
@@ -105,12 +106,30 @@ function switchLeaveTab(tab) {
 function toggleHalfDaySession() {
   const checkedType = document.querySelector('input[name="leaveType"]:checked')?.value || "Cả ngày";
   const box = document.getElementById("halfDaySessionBox");
+
+  document.querySelectorAll("[data-leave-type-card]").forEach((card) => {
+    card.classList.remove("is-selected-rose", "is-selected-amber");
+    if (card.dataset.leaveTypeCard === checkedType) {
+      card.classList.add(checkedType === "Nửa ngày" ? "is-selected-amber" : "is-selected-rose");
+    }
+  });
+
   if (!box) return;
   if (checkedType === "Nửa ngày") {
     box.classList.remove("hidden");
   } else {
     box.classList.add("hidden");
   }
+}
+
+function syncLeaveSessionCards() {
+  const checkedSession = document.querySelector('input[name="leaveSession"]:checked')?.value || "Buổi sáng";
+  document.querySelectorAll("[data-leave-session-card]").forEach((card) => {
+    card.classList.remove("is-selected-morning", "is-selected-afternoon");
+    if (card.dataset.leaveSessionCard === checkedSession) {
+      card.classList.add(checkedSession === "Buổi chiều" ? "is-selected-afternoon" : "is-selected-morning");
+    }
+  });
 }
 
 function populateUserForm() {
@@ -229,6 +248,7 @@ function renderLeaveTable() {
     return sortOrder === "asc" ? da - db : db - da;
   });
 
+  currentFilteredLeaves = filtered;
   const filteredDays = filtered.reduce((sum, x) => sum + (parseFloat(x.days) || (x.leaveType === "Nửa ngày" ? 0.5 : 1)), 0);
   if (badge) badge.textContent = allLeaves.length;
   if (statToday) statToday.textContent = todayCount;
@@ -340,8 +360,89 @@ async function handleSubmitLeave(e) {
   }
 }
 
+function exportLeavesToExcel() {
+  if (!currentFilteredLeaves || currentFilteredLeaves.length === 0) {
+    showLeaveToast("Không có dữ liệu nghỉ phép để xuất Excel!", "error");
+    return;
+  }
+
+  const fromISO = document.getElementById("filterLeaveFromDate")?.value || "";
+  const toISO = document.getElementById("filterLeaveToDate")?.value || "";
+  let rangeLabel = "Tất cả thời gian";
+  if (fromISO && toISO) rangeLabel = `Từ ${formatInputDateToVN(fromISO)} đến ${formatInputDateToVN(toISO)}`;
+  else if (fromISO) rangeLabel = `Từ ngày ${formatInputDateToVN(fromISO)}`;
+  else if (toISO) rangeLabel = `Đến ngày ${formatInputDateToVN(toISO)}`;
+
+  const totalDays = currentFilteredLeaves.reduce(
+    (sum, x) => sum + (parseFloat(x.days) || (x.leaveType === "Nửa ngày" ? 0.5 : 1)),
+    0
+  );
+
+  const rowsHtml = currentFilteredLeaves
+    .map((item, idx) => {
+      const daysVal = parseFloat(item.days) || (item.leaveType === "Nửa ngày" ? 0.5 : 1);
+      return `
+        <tr>
+          <td style="text-align:center;">${idx + 1}</td>
+          <td style="text-align:center;">${escapeHtml(item.leaveDate)}</td>
+          <td>${escapeHtml(item.fullname)}</td>
+          <td>${escapeHtml(item.department)}</td>
+          <td>${escapeHtml(item.position || "")}</td>
+          <td style="text-align:center;">${escapeHtml(item.leaveType)}</td>
+          <td style="text-align:center;">${escapeHtml(item.session || "Cả ngày")}</td>
+          <td style="text-align:center;">${daysVal}</td>
+          <td>${escapeHtml(item.reason)}</td>
+        </tr>`;
+    })
+    .join("");
+
+  const html = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+    <head><meta charset="UTF-8"></head>
+    <body>
+      <table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse; font-family:Arial, sans-serif; font-size:11pt;">
+        <tr>
+          <td colspan="9" style="font-size:14pt; font-weight:bold; text-align:center; background:#fff1f2; color:#881337;">
+            DANH SÁCH ĐĂNG KÝ NGHỈ PHÉP - CHI NHÁNH SỐ 23
+          </td>
+        </tr>
+        <tr>
+          <td colspan="9" style="text-align:center; font-style:italic;">
+            Phạm vi lọc: ${escapeHtml(rangeLabel)} | Tổng lượt: ${currentFilteredLeaves.length} | Tổng số ngày nghỉ: ${Number.isInteger(totalDays) ? totalDays : totalDays.toFixed(1)} ngày
+          </td>
+        </tr>
+        <tr style="background:#1e3a8a; color:#ffffff; font-weight:bold; text-align:center;">
+          <th>STT</th>
+          <th>Ngày nghỉ</th>
+          <th>Họ và tên</th>
+          <th>Đơn vị / Tổ</th>
+          <th>Chức danh</th>
+          <th>Hình thức</th>
+          <th>Buổi nghỉ</th>
+          <th>Số ngày</th>
+          <th>Lý do nghỉ phép</th>
+        </tr>
+        ${rowsHtml}
+      </table>
+    </body>
+    </html>`;
+
+  const blob = new Blob(["\uFEFF" + html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Danh_sach_nghi_phep_CN23_${getTodayISO().replace(/-/g, "")}.xls`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showLeaveToast(`Đã xuất ${currentFilteredLeaves.length} dòng ra file Excel!`, "success");
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   populateUserForm();
+  toggleHalfDaySession();
+  syncLeaveSessionCards();
 
   const dateInput = document.getElementById("leaveDate");
   const todayISO = getTodayISO();
@@ -354,6 +455,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.querySelectorAll('input[name="leaveType"]').forEach((radio) => {
     radio.addEventListener("change", toggleHalfDaySession);
+  });
+  document.querySelectorAll('input[name="leaveSession"]').forEach((radio) => {
+    radio.addEventListener("change", syncLeaveSessionCards);
   });
 
   document.querySelectorAll("[data-quick-reason]").forEach((btn) => {
@@ -385,6 +489,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("btnClearLeaveDateRange")?.addEventListener("click", () => applyQuickPeriod("all"));
+  document.getElementById("btnExportLeaveExcel")?.addEventListener("click", exportLeavesToExcel);
 
   fetchLeaveRequests();
 });

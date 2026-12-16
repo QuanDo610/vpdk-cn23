@@ -14,7 +14,61 @@
   <script>FamilyAuth.requireAuth();</script>
 
   <script src="js/layout.js" defer></script>
-  <script src="js/nghi_phep.js?v=20261216b" defer></script>
+  <script src="js/nghi_phep.js?v=20261216c" defer></script>
+  <style>
+    .leave-choice-card,
+    .leave-session-card {
+      position: relative;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.16s ease;
+    }
+    .leave-choice-card:hover,
+    .leave-session-card:hover {
+      border-color: #fda4af;
+      background-color: #fff8f9;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px -2px rgba(225, 29, 72, 0.12);
+    }
+    .leave-choice-card:active,
+    .leave-session-card:active {
+      transform: scale(0.985);
+    }
+    .leave-choice-card.is-selected-rose {
+      border-color: #e11d48 !important;
+      background-color: #fff1f2 !important;
+      box-shadow: 0 6px 16px -4px rgba(225, 29, 72, 0.24);
+    }
+    .leave-choice-card.is-selected-amber {
+      border-color: #d97706 !important;
+      background-color: #fffbeb !important;
+      box-shadow: 0 6px 16px -4px rgba(217, 119, 6, 0.24);
+    }
+    .leave-session-card.is-selected-morning {
+      border-color: #d97706 !important;
+      background-color: #fef3c7 !important;
+      box-shadow: 0 4px 12px -3px rgba(217, 119, 6, 0.28);
+    }
+    .leave-session-card.is-selected-afternoon {
+      border-color: #4f46e5 !important;
+      background-color: #e0e7ff !important;
+      box-shadow: 0 4px 12px -3px rgba(79, 70, 229, 0.28);
+    }
+    .leave-selected-pill {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      color: #fff;
+    }
+    .is-selected-rose .leave-selected-pill { display: inline-flex; background: #e11d48; }
+    .is-selected-amber .leave-selected-pill { display: inline-flex; background: #d97706; }
+    .is-selected-morning .leave-selected-pill { display: inline-flex; background: #d97706; }
+    .is-selected-afternoon .leave-selected-pill { display: inline-flex; background: #4f46e5; }
+  </style>
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col antialiased selection:bg-rose-600 selection:text-white">
 
@@ -96,30 +150,36 @@
             <label class="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-2">
               1. Hình thức nghỉ phép <span class="text-rose-600">*</span>
             </label>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label class="cursor-pointer">
-                <input type="radio" name="leaveType" value="Cả ngày" checked class="peer sr-only">
-                <div class="p-4 rounded-2xl border-2 border-slate-200 peer-checked:border-rose-600 peer-checked:bg-rose-50/60 transition flex items-center gap-3">
-                  <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-lg">
-                    <i class="fa-solid fa-sun"></i>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="leaveTypeCardsGroup">
+              <label class="cursor-pointer block">
+                <input type="radio" name="leaveType" value="Cả ngày" checked class="sr-only">
+                <div class="leave-choice-card is-selected-rose p-4 rounded-2xl border-2 border-slate-200 flex items-center justify-between gap-3" data-leave-type-card="Cả ngày">
+                  <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-lg">
+                      <i class="fa-solid fa-sun"></i>
+                    </div>
+                    <div>
+                      <div class="text-sm font-extrabold text-slate-800">Nghỉ cả ngày (1 ngày)</div>
+                      <div class="text-[11px] text-slate-500">Nghỉ trọn ngày làm việc (Sáng + Chiều)</div>
+                    </div>
                   </div>
-                  <div>
-                    <div class="text-sm font-extrabold text-slate-800">Nghỉ cả ngày (1 ngày)</div>
-                    <div class="text-[11px] text-slate-500">Nghỉ trọn ngày làm việc (Sáng + Chiều)</div>
-                  </div>
+                  <span class="leave-selected-pill"><i class="fa-solid fa-check"></i> Đang chọn</span>
                 </div>
               </label>
 
-              <label class="cursor-pointer">
-                <input type="radio" name="leaveType" value="Nửa ngày" class="peer sr-only">
-                <div class="p-4 rounded-2xl border-2 border-slate-200 peer-checked:border-amber-500 peer-checked:bg-amber-50/60 transition flex items-center gap-3">
-                  <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-lg">
-                    <i class="fa-solid fa-circle-half-stroke"></i>
+              <label class="cursor-pointer block">
+                <input type="radio" name="leaveType" value="Nửa ngày" class="sr-only">
+                <div class="leave-choice-card p-4 rounded-2xl border-2 border-slate-200 flex items-center justify-between gap-3" data-leave-type-card="Nửa ngày">
+                  <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-lg">
+                      <i class="fa-solid fa-circle-half-stroke"></i>
+                    </div>
+                    <div>
+                      <div class="text-sm font-extrabold text-slate-800">Nghỉ nửa ngày (0.5 ngày)</div>
+                      <div class="text-[11px] text-slate-500">Chọn nghỉ Buổi sáng hoặc Buổi chiều</div>
+                    </div>
                   </div>
-                  <div>
-                    <div class="text-sm font-extrabold text-slate-800">Nghỉ nửa ngày (0.5 ngày)</div>
-                    <div class="text-[11px] text-slate-500">Chọn nghỉ Buổi sáng hoặc Buổi chiều</div>
-                  </div>
+                  <span class="leave-selected-pill"><i class="fa-solid fa-check"></i> Đang chọn</span>
                 </div>
               </label>
             </div>
@@ -142,24 +202,26 @@
               <label class="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-2">
                 3. Chọn buổi nghỉ <span class="text-rose-600">*</span>
               </label>
-              <div class="grid grid-cols-2 gap-2.5">
-                <label class="cursor-pointer">
-                  <input type="radio" name="leaveSession" value="Buổi sáng" checked class="peer sr-only">
-                  <div class="px-3 py-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-amber-500 peer-checked:bg-amber-50 text-center transition">
+              <div class="grid grid-cols-2 gap-2.5" id="leaveSessionCardsGroup">
+                <label class="cursor-pointer block">
+                  <input type="radio" name="leaveSession" value="Buổi sáng" checked class="sr-only">
+                  <div class="leave-session-card is-selected-morning px-3 py-2.5 rounded-xl border-2 border-slate-200 text-center" data-leave-session-card="Buổi sáng">
                     <div class="text-xs sm:text-sm font-extrabold text-slate-800">
-                      <i class="fa-regular fa-sun text-amber-500 mr-1"></i> Buổi sáng
+                      <i class="fa-regular fa-sun text-amber-600 mr-1"></i> Buổi sáng
                     </div>
-                    <div class="text-[10px] text-slate-500">07:30 - 11:30</div>
+                    <div class="text-[10px] text-slate-600 mb-1">07:30 - 11:30</div>
+                    <span class="leave-selected-pill"><i class="fa-solid fa-check"></i> Đang chọn</span>
                   </div>
                 </label>
 
-                <label class="cursor-pointer">
-                  <input type="radio" name="leaveSession" value="Buổi chiều" class="peer sr-only">
-                  <div class="px-3 py-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 text-center transition">
+                <label class="cursor-pointer block">
+                  <input type="radio" name="leaveSession" value="Buổi chiều" class="sr-only">
+                  <div class="leave-session-card px-3 py-2.5 rounded-xl border-2 border-slate-200 text-center" data-leave-session-card="Buổi chiều">
                     <div class="text-xs sm:text-sm font-extrabold text-slate-800">
-                      <i class="fa-solid fa-cloud-sun text-indigo-500 mr-1"></i> Buổi chiều
+                      <i class="fa-solid fa-cloud-sun text-indigo-600 mr-1"></i> Buổi chiều
                     </div>
-                    <div class="text-[10px] text-slate-500">13:00 - 17:00</div>
+                    <div class="text-[10px] text-slate-600 mb-1">13:00 - 17:00</div>
+                    <span class="leave-selected-pill"><i class="fa-solid fa-check"></i> Đang chọn</span>
                   </div>
                 </label>
               </div>
@@ -260,6 +322,10 @@
             <span class="font-bold text-slate-600">Đến ngày:</span>
             <input type="date" id="filterLeaveToDate" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-white outline-none focus:border-blue-500">
             <button type="button" id="btnClearLeaveDateRange" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition">Xóa lọc ngày</button>
+            <button type="button" id="btnExportLeaveExcel" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition inline-flex items-center gap-1.5">
+              <i class="fa-solid fa-file-excel"></i>
+              <span>Xuất Excel</span>
+            </button>
           </div>
           <div class="text-[11px] text-slate-500">
             <i class="fa-solid fa-lock text-amber-600 mr-1"></i> Muốn sửa hoặc hủy đơn đã gửi, vui lòng liên hệ <strong>chị Tuyền</strong> để điều chỉnh trên Google Sheets.
