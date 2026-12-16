@@ -2252,6 +2252,7 @@ function escapeHtml(string) {
  * =========================================================================
  */
 function switchScheduleTab(tab) {
+  const listLayout = document.getElementById("scheduleListLayout");
   const listSec = document.getElementById("listSection");
   const formSec = document.getElementById("formSection");
   const btnList = document.getElementById("tabBtnScheduleList");
@@ -2259,12 +2260,14 @@ function switchScheduleTab(tab) {
   if (!listSec || !formSec) return;
 
   if (tab === "form") {
+    if (listLayout) listLayout.style.display = "none";
     listSec.style.display = "none";
     formSec.style.display = "block";
     if (btnList) btnList.classList.remove("active");
     if (btnForm) btnForm.classList.add("active");
     window.scrollTo({ top: 0, behavior: "smooth" });
   } else {
+    if (listLayout) listLayout.style.display = "";
     listSec.style.display = "block";
     formSec.style.display = "none";
     if (btnList) btnList.classList.add("active");
@@ -2272,8 +2275,69 @@ function switchScheduleTab(tab) {
   }
 }
 
+/**
+ * Tải & hiển thị danh sách cán bộ đang nghỉ phép hôm nay (Offline) ở cột kế bên Lịch Tuần
+ */
+async function fetchTodayOfflineLeaves() {
+  const listEl = document.getElementById("todayLeaveList");
+  const countEl = document.getElementById("todayLeaveCount");
+  const dateLabelEl = document.getElementById("todayLeaveDateLabel");
+  if (!listEl) return;
+
+  const now = new Date();
+  const todayVN = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
+  if (dateLabelEl) dateLabelEl.textContent = `Ngày ${todayVN}`;
+
+  let leaves = [];
+  try {
+    const res = await fetch(`${googleScriptUrl}?action=getLeaveRequests&_t=${Date.now()}`);
+    const json = await res.json();
+    if (json && json.success && Array.isArray(json.data)) {
+      leaves = json.data;
+    }
+  } catch (e) {
+    try {
+      const cached = localStorage.getItem("VPDK_CN23_LEAVE_LIST");
+      if (cached) leaves = JSON.parse(cached) || [];
+    } catch (e2) {}
+  }
+
+  const todayLeaves = leaves.filter((item) => (item.leaveDate || "").trim() === todayVN);
+  if (countEl) countEl.textContent = `${todayLeaves.length} người`;
+
+  if (todayLeaves.length === 0) {
+    listEl.innerHTML = `<div class="today-leave-empty">Hôm nay chưa có cán bộ nào đăng ký nghỉ phép.</div>`;
+    return;
+  }
+
+  // Sắp xếp: Cả ngày -> Buổi sáng -> Buổi chiều
+  const orderMap = { "Cả ngày": 1, "Buổi sáng": 2, "Buổi chiều": 3 };
+  todayLeaves.sort((a, b) => (orderMap[a.session] || 1) - (orderMap[b.session] || 1));
+
+  listEl.innerHTML = todayLeaves
+    .map((item) => {
+      const session = item.session || (item.leaveType === "Nửa ngày" ? "Buổi sáng" : "Cả ngày");
+      let badgeClass = "leave-badge-full";
+      if (session === "Buổi sáng") badgeClass = "leave-badge-morning";
+      else if (session === "Buổi chiều") badgeClass = "leave-badge-afternoon";
+
+      return `
+        <div class="leave-person-card">
+          <div class="leave-person-top">
+            <span class="leave-person-name">${escapeHtml(item.fullname || "Cán bộ")}</span>
+            <span class="leave-badge ${badgeClass}">${escapeHtml(session)}</span>
+          </div>
+          <div class="leave-person-dept">${escapeHtml(item.department || "Chi nhánh 23")}</div>
+          ${item.reason ? `<div class="leave-person-reason">${escapeHtml(item.reason)}</div>` : ""}
+        </div>`;
+    })
+    .join("");
+}
+
 // Gán lắng nghe sự kiện Tab & Form chuyển tab tự động
 document.addEventListener("DOMContentLoaded", () => {
+  fetchTodayOfflineLeaves();
+  document.getElementById("btnRefreshList")?.addEventListener("click", fetchTodayOfflineLeaves);
   document.addEventListener("click", (e) => {
     const tabBtn = e.target.closest("[data-tab-action]");
     if (tabBtn) {

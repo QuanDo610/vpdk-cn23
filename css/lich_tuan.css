@@ -946,6 +946,161 @@ span.flatpickr-weekday {
   background-color: #92400e;
 }
 
+/* ==================== 8B. LAYOUT BẢNG LỊCH TUẦN + CỘT NGHỈ PHÉP HÔM NAY ==================== */
+.schedule-list-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 16px;
+  align-items: start;
+}
+
+.today-leave-sidebar {
+  border-top: 3px solid #e11d48;
+  overflow: hidden;
+}
+
+.today-leave-header {
+  padding: 14px 16px;
+  background: #fff1f2;
+  border-bottom: 1px solid #fecdd3;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.today-leave-header h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #881337;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.today-leave-date {
+  margin: 3px 0 0;
+  font-size: 0.75rem;
+  color: #9f1239;
+  font-weight: 600;
+}
+
+.today-leave-count {
+  background: #e11d48;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.today-leave-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 520px;
+  overflow-y: auto;
+}
+
+.today-leave-empty {
+  text-align: center;
+  padding: 20px 10px;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.leave-person-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.leave-person-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.leave-person-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.leave-person-dept {
+  font-size: 0.73rem;
+  color: #475569;
+}
+
+.leave-person-reason {
+  font-size: 0.74rem;
+  color: #64748b;
+  margin-top: 4px;
+}
+
+.leave-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.leave-badge-full {
+  background: #ffe4e6;
+  color: #be123c;
+}
+
+.leave-badge-morning {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.leave-badge-afternoon {
+  background: #e0e7ff;
+  color: #4338ca;
+}
+
+.today-leave-footer {
+  padding: 10px 12px;
+  border-top: 1px solid #f1f5f9;
+  background: #f8fafc;
+}
+
+.today-leave-link-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid #fecdd3;
+  color: #be123c;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.today-leave-link-btn:hover {
+  background: #fff1f2;
+  border-color: #fb7185;
+}
+
+@media (max-width: 1024px) {
+  .schedule-list-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ==================== 9. RESPONSIVE THIẾT BỊ DI ĐỘNG (< 768px) ==================== */
 @media (max-width: 767px) {
   .form-row {

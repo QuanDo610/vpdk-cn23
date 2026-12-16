@@ -110,7 +110,8 @@
         </button>
       </div>
 
-      <!-- ==================== TAB 1: BẢNG LỊCH TUẦN TOÀN MÀN HÌNH (RỘNG 100% - CHỐNG BỂ CHỮ) ==================== -->
+      <!-- ==================== TAB 1: BẢNG LỊCH TUẦN + CỘT NGHỈ PHÉP HÔM NAY (OFFLINE) ==================== -->
+      <div id="scheduleListLayout" class="schedule-list-layout">
       <section id="listSection" class="card table-card w-full">
         <div class="card-header table-header-flex">
           <div>
@@ -170,6 +171,27 @@
           </div>
         </div>
       </section>
+
+      <!-- Cột kế bên: Danh sách cán bộ đang nghỉ phép hôm nay (Offline) -->
+      <aside id="todayLeaveSidebar" class="card today-leave-sidebar">
+        <div class="today-leave-header">
+          <div>
+            <h3><i class="fa-solid fa-user-clock text-rose-600"></i> Đang Nghỉ Phép Hôm Nay</h3>
+            <p class="today-leave-date" id="todayLeaveDateLabel">Hôm nay</p>
+          </div>
+          <span class="today-leave-count" id="todayLeaveCount">0 người</span>
+        </div>
+        <div class="today-leave-body" id="todayLeaveList">
+          <div class="today-leave-empty">Đang tải danh sách nghỉ phép...</div>
+        </div>
+        <div class="today-leave-footer">
+          <a href="nghi_phep.html" class="today-leave-link-btn">
+            <i class="fa-solid fa-calendar-minus"></i>
+            <span>Đăng ký / Xem tất cả Nghỉ phép</span>
+          </a>
+        </div>
+      </aside>
+      </div>
 
       <!-- ==================== TAB 2: FORM ĐĂNG KÝ LỊCH TUẦN (RỘNG RÃI & THOÁNG ĐÃNG) ==================== -->
       <section id="formSection" class="card form-card form-card-container">
