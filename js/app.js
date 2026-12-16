@@ -31,8 +31,14 @@ if (typeof window !== "undefined") {
     googleScriptUrl = url;
   };
 }
+const OLD_DEPRECATED_SCRIPT_ID = "AKfycbxLjARkYWp2TegCCdMcfVc3W6qQm6PmhFz71-y8zB_xFXxXbRXpsUhk6aPbJtqVqUHE";
 const savedScriptUrl = localStorage.getItem(STORAGE_KEYS.SCRIPT_URL);
-let googleScriptUrl = (savedScriptUrl && savedScriptUrl.startsWith("https://script.google.com/macros/s/")) ? savedScriptUrl : DEFAULT_SCRIPT_URL;
+if (savedScriptUrl && savedScriptUrl.includes(OLD_DEPRECATED_SCRIPT_ID)) {
+  localStorage.setItem(STORAGE_KEYS.SCRIPT_URL, DEFAULT_SCRIPT_URL);
+}
+let googleScriptUrl = (savedScriptUrl && savedScriptUrl.startsWith("https://script.google.com/macros/s/") && !savedScriptUrl.includes(OLD_DEPRECATED_SCRIPT_ID))
+  ? savedScriptUrl
+  : DEFAULT_SCRIPT_URL;
 
 // Email Quản trị viên duy nhất được phép xem và cấu hình Server API
 const ADMIN_EMAIL = "quan.vpdk@gmail.com";
