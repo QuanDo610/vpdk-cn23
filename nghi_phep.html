@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đăng Ký Nghỉ Phép - Chi Nhánh 23</title>
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/utilities.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- Rào chắn kiểm soát truy cập (Zero-Trust Route Guard) -->
+  <script src="js/auth.js"></script>
+  <script>FamilyAuth.requireAuth();</script>
+
+  <script src="js/layout.js" defer></script>
+  <script src="js/nghi_phep.js?v=20261216" defer></script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col antialiased selection:bg-rose-600 selection:text-white">
+
+  <main class="main-content app-container max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 flex-1">
+
+    <!-- Header Tiêu Đề Trang -->
+    <div id="pageTitleStrip" class="page-title-strip flex flex-wrap items-center justify-between gap-3 mb-5 pb-3 border-b border-slate-200">
+      <div>
+        <h1 class="text-lg sm:text-2xl font-extrabold text-blue-950 flex items-center gap-2.5">
+          <i class="fa-solid fa-calendar-minus text-rose-600"></i>
+          <span>ĐĂNG KÝ NGHỈ PHÉP &bull; THEO DÕI QUÂN SỐ</span>
+        </h1>
+        <p class="text-xs text-slate-500 mt-1">
+          Phân hệ log xin nghỉ phép riêng biệt (Cả ngày hoặc Nửa ngày Sáng/Chiều) &bull; Không ghi chung vào Lịch công tác tuần
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="lich_tuan.html" class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-emerald-400 text-slate-700 hover:text-emerald-700 text-xs font-bold shadow-2xs transition flex items-center gap-1.5">
+          <i class="fa-solid fa-calendar-week text-emerald-600"></i>
+          <span>Sang Lịch Tuần</span>
+        </a>
+        <a href="index.html" class="px-3 py-2 rounded-xl bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold shadow-2xs transition flex items-center gap-1.5">
+          <i class="fa-solid fa-house"></i>
+          <span>Trang chủ</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Thanh Tab Chuyển Đổi -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div class="inline-flex p-1 bg-white rounded-2xl border border-slate-200 shadow-2xs">
+        <button type="button" id="tabBtnLeaveForm" data-tab="form"
+          class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 bg-rose-600 text-white shadow-sm">
+          <i class="fa-solid fa-pen-to-square"></i>
+          <span>Đăng ký nghỉ phép</span>
+        </button>
+        <button type="button" id="tabBtnLeaveList" data-tab="list"
+          class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 text-slate-600 hover:text-slate-900">
+          <i class="fa-solid fa-list-check"></i>
+          <span>Danh sách nghỉ phép</span>
+          <span id="leaveBadgeCount" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-700 font-extrabold">0</span>
+        </button>
+      </div>
+
+      <button type="button" id="btnRefreshLeaves"
+        class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-2xs transition flex items-center gap-1.5">
+        <i class="fa-solid fa-rotate text-blue-600"></i>
+        <span>Làm mới dữ liệu</span>
+      </button>
+    </div>
+
+    <!-- ================= TAB 1: FORM ĐĂNG KÝ NGHỈ PHÉP ================= -->
+    <section id="leaveFormSection" class="max-w-3xl mx-auto">
+      <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 bg-gradient-to-r from-rose-600 to-rose-700 text-white flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center text-base">
+              <i class="fa-solid fa-calendar-check"></i>
+            </div>
+            <div>
+              <h2 class="text-sm sm:text-base font-extrabold">Phiếu Đăng Ký Nghỉ Phép</h2>
+              <p class="text-[11px] text-rose-100">Thông tin cán bộ được tự động điền theo tài khoản đang đăng nhập</p>
+            </div>
+          </div>
+        </div>
+
+        <form id="leaveForm" class="p-5 sm:p-7 space-y-5">
+          <!-- Thông tin cán bộ (Readonly) -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Họ và tên</label>
+              <input type="text" id="leaveFullname" readonly
+                class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-bold text-slate-800 cursor-not-allowed">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Đơn vị / Tổ</label>
+              <input type="text" id="leaveDept" readonly
+                class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 cursor-not-allowed">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Chức danh</label>
+              <input type="text" id="leavePosition" readonly
+                class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 cursor-not-allowed">
+            </div>
+          </div>
+
+          <!-- Chọn Hình thức nghỉ: Cả ngày vs Nửa ngày -->
+          <div>
+            <label class="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-2">
+              1. Hình thức nghỉ phép <span class="text-rose-600">*</span>
+            </label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="cursor-pointer">
+                <input type="radio" name="leaveType" value="Cả ngày" checked class="peer sr-only">
+                <div class="p-4 rounded-2xl border-2 border-slate-200 peer-checked:border-rose-600 peer-checked:bg-rose-50/60 transition flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-sun"></i>
+                  </div>
+                  <div>
+                    <div class="text-sm font-extrabold text-slate-800">Nghỉ cả ngày (1 ngày)</div>
+                    <div class="text-[11px] text-slate-500">Nghỉ trọn ngày làm việc (Sáng + Chiều)</div>
+                  </div>
+                </div>
+              </label>
+
+              <label class="cursor-pointer">
+                <input type="radio" name="leaveType" value="Nửa ngày" class="peer sr-only">
+                <div class="p-4 rounded-2xl border-2 border-slate-200 peer-checked:border-amber-500 peer-checked:bg-amber-50/60 transition flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-circle-half-stroke"></i>
+                  </div>
+                  <div>
+                    <div class="text-sm font-extrabold text-slate-800">Nghỉ nửa ngày (0.5 ngày)</div>
+                    <div class="text-[11px] text-slate-500">Chọn nghỉ Buổi sáng hoặc Buổi chiều</div>
+                  </div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Ngày nghỉ & Buổi nghỉ (hiện khi chọn Nửa ngày) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="leaveDate" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-2">
+                2. Chọn ngày nghỉ <span class="text-rose-600">*</span>
+              </label>
+              <input type="date" id="leaveDate" required
+                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-200 text-sm font-semibold text-slate-800 bg-white outline-none transition">
+            </div>
+
+            <div id="halfDaySessionBox" class="hidden">
+              <label class="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-2">
+                3. Chọn buổi nghỉ <span class="text-rose-600">*</span>
+              </label>
+              <div class="grid grid-cols-2 gap-2.5">
+                <label class="cursor-pointer">
+                  <input type="radio" name="leaveSession" value="Buổi sáng" checked class="peer sr-only">
+                  <div class="px-3 py-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-amber-500 peer-checked:bg-amber-50 text-center transition">
+                    <div class="text-xs sm:text-sm font-extrabold text-slate-800">
+                      <i class="fa-regular fa-sun text-amber-500 mr-1"></i> Buổi sáng
+                    </div>
+                    <div class="text-[10px] text-slate-500">07:30 - 11:30</div>
+                  </div>
+                </label>
+
+                <label class="cursor-pointer">
+                  <input type="radio" name="leaveSession" value="Buổi chiều" class="peer sr-only">
+                  <div class="px-3 py-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 text-center transition">
+                    <div class="text-xs sm:text-sm font-extrabold text-slate-800">
+                      <i class="fa-solid fa-cloud-sun text-indigo-500 mr-1"></i> Buổi chiều
+                    </div>
+                    <div class="text-[10px] text-slate-500">13:00 - 17:00</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Lý do nghỉ phép -->
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <label for="leaveReason" class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">
+                Lý do nghỉ phép <span class="text-rose-600">*</span>
+              </label>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-quick-reason="Nghỉ phép năm" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-[11px] font-semibold text-slate-600 transition">Nghỉ phép năm</button>
+                <button type="button" data-quick-reason="Giải quyết việc gia đình" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-[11px] font-semibold text-slate-600 transition">Việc gia đình</button>
+                <button type="button" data-quick-reason="Đi khám bệnh" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-[11px] font-semibold text-slate-600 transition">Khám bệnh</button>
+                <button type="button" data-quick-reason="Nghỉ bù" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-[11px] font-semibold text-slate-600 transition">Nghỉ bù</button>
+              </div>
+            </div>
+            <textarea id="leaveReason" rows="3" maxlength="300" required
+              placeholder="Nhập ngắn gọn lý do xin nghỉ phép..."
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-200 text-sm text-slate-800 outline-none transition"></textarea>
+          </div>
+
+          <!-- Nút gửi -->
+          <div class="pt-2 flex flex-wrap items-center justify-end gap-3">
+            <button type="submit" id="btnSubmitLeave"
+              class="w-full sm:w-auto px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm shadow-md shadow-rose-600/20 transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-paper-plane"></i>
+              <span>Gửi Đăng Ký Nghỉ Phép</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: DANH SÁCH THEO DÕI NGHỈ PHÉP ================= -->
+    <section id="leaveListSection" class="hidden space-y-4">
+      <!-- Thống kê nhanh -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg">
+            <i class="fa-solid fa-calendar-day"></i>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold text-slate-500 uppercase">Nghỉ hôm nay</div>
+            <div id="statLeaveToday" class="text-xl font-extrabold text-slate-900">0</div>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg">
+            <i class="fa-solid fa-file-signature"></i>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold text-slate-500 uppercase">Tổng lượt đăng ký</div>
+            <div id="statLeaveTotal" class="text-xl font-extrabold text-slate-900">0</div>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg">
+            <i class="fa-solid fa-clock"></i>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold text-slate-500 uppercase">Tổng số ngày nghỉ</div>
+            <div id="statLeaveDays" class="text-xl font-extrabold text-slate-900">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bộ lọc -->
+      <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <input type="text" id="filterLeaveSearch" placeholder="Tìm theo tên cán bộ, lý do..."
+            class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm outline-none focus:border-blue-500">
+        </div>
+        <select id="filterLeaveDept" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-white outline-none focus:border-blue-500">
+          <option value="">Tất cả Đơn vị / Tổ</option>
+        </select>
+        <select id="filterLeaveType" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-white outline-none focus:border-blue-500">
+          <option value="">Tất cả hình thức nghỉ</option>
+          <option value="Cả ngày">Nghỉ cả ngày (1 ngày)</option>
+          <option value="Nửa ngày">Nghỉ nửa ngày (0.5 ngày)</option>
+        </select>
+      </div>
+
+      <!-- Bảng dữ liệu -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold text-slate-600 uppercase tracking-wider">
+                <th class="px-4 py-3">Ngày nghỉ</th>
+                <th class="px-4 py-3">Cán bộ</th>
+                <th class="px-4 py-3">Đơn vị / Tổ</th>
+                <th class="px-4 py-3">Hình thức</th>
+                <th class="px-4 py-3">Lý do</th>
+                <th class="px-4 py-3 text-center">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="leaveTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm">
+              <tr>
+                <td colspan="6" class="px-4 py-10 text-center text-slate-400">
+                  <i class="fa-solid fa-spinner fa-spin mr-1"></i> Đang tải danh sách nghỉ phép...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Thông Báo -->
+  <div id="leaveToast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-2xl shadow-xl text-xs sm:text-sm font-bold text-white flex items-center gap-2 transition-all"></div>
+
+</body>
+</html>

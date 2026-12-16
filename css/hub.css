@@ -829,6 +829,7 @@
 }
 
 .compact-module-card.card-mod-schedule::before { background: #16a34a; }
+.compact-module-card.card-mod-leave::before { background: #e11d48; }
 .compact-module-card.card-mod-it::before { background: var(--color-brand-navy-light); }
 .compact-module-card.card-mod-task::before { background: var(--color-accent); }
 .compact-module-card.card-mod-report::before { background: #0d9488; }
@@ -858,6 +859,7 @@
 }
 
 .card-mod-schedule .mod-icon-wrapper { background: #dcfce7; color: var(--color-success); }
+.card-mod-leave .mod-icon-wrapper { background: #ffe4e6; color: #e11d48; }
 .card-mod-it .mod-icon-wrapper { background: #dbeafe; color: #1e40af; }
 .card-mod-task .mod-icon-wrapper { background: #fef3c7; color: var(--color-accent-hover); }
 .card-mod-report .mod-icon-wrapper { background: #ccfbf1; color: #0f766e; }

@@ -18,6 +18,7 @@ const SHEET_SUPPORT_NAME = "Tickets";
 const SHEET_TASKS_NAME = "GiaoViec";
 const SHEET_PERFORMANCE_NAME = "BaoCaoSoLieu";
 const SHEET_DIRECTIVES_NAME = "ThongCaoChiThi";
+const SHEET_LEAVE_NAME = "NghiPhep";
 const ROOT_FOLDER_NAME = "VPDK_CN23_SYSTEM";
 const FOLDER_HELPDESK  = "it-helpdesk";
 const FOLDER_GIAOVIEC  = "giao-viec";
@@ -40,6 +41,7 @@ function onOpen() {
       .addItem("📋 Định dạng tab GiaoViec (Lãnh đạo giao việc & Bảng tiến độ)", "seedTasksOnly")
       .addItem("📊 Định dạng tab BaoCaoSoLieu (Báo cáo số liệu thực hiện cấp tổ)", "seedPerformanceOnly")
       .addItem("📜 Định dạng tab ThongCaoChiThi (Văn bản & Chỉ thị PDF Ban Giám đốc)", "seedDirectivesOnly")
+      .addItem("🌴 Định dạng tab NghiPhep (Đăng ký Nghỉ phép)", "seedLeaveOnly")
       .addSeparator()
       .addItem("🧹 Hợp nhất & Chuẩn hóa 1 Thư mục Văn Bản Chỉ Đạo Drive", "consolidateDriveFolders")
       .addItem("🗑️ Dọn sạch dữ liệu test cũ tab ThongCaoChiThi", "clearTestDirectives")
@@ -90,6 +92,9 @@ function setupBinhDuong23() {
 
   // 6. Khởi tạo tab ThongCaoChiThi (Văn bản & Chỉ thị PDF Ban Giám đốc)
   seedDirectivesOnly();
+
+  // 7. Khởi tạo tab NghiPhep (Đăng ký Nghỉ phép)
+  seedLeaveOnly();
 
   SpreadsheetApp.getUi().alert(
     "✅ HỆ THỐNG BINHDUONG23 ĐÃ SẴN SÀNG TOÀN BỘ 6 PHÂN HỆ!\n\n" +
@@ -1143,11 +1148,24 @@ function doGet(e) {
       return jsonResponse(handleGetDirectives(ss));
     }
 
+    // 6B. LẤY DANH SÁCH ĐĂNG KÝ NGHỈ PHÉP
+    if (action === "getLeaveRequests") {
+      return jsonResponse(handleGetLeaveRequests(ss));
+    }
+
     if (action === "consolidateFolders" || action === "consolidateDriveFolders") {
       return jsonResponse(consolidateDriveFolders());
     }
     if (action === "clearDirectives" || action === "clearTestDirectives") {
       return jsonResponse(clearTestDirectives(ss));
+    }
+
+    // 8. ĐĂNG KÝ NGHỈ PHÉP (CẢ NGÀY / NỬA NGÀY SÁNG-CHIỀU)
+    if (action === "createLeaveRequest") {
+      return jsonResponse(handleCreateLeaveRequest(body, ss));
+    }
+    if (action === "deleteLeaveRequest") {
+      return jsonResponse(handleDeleteLeaveRequest(body, ss));
     }
 
     // 7. FALLBACK GET
@@ -1339,6 +1357,14 @@ function doPost(e) {
     }
     if (action === "clearDirectives" || action === "clearTestDirectives") {
       return jsonResponse(clearTestDirectives(ss));
+    }
+
+    // 8. ĐĂNG KÝ NGHỈ PHÉP (CẢ NGÀY / NỬA NGÀY SÁNG-CHIỀU)
+    if (action === "createLeaveRequest") {
+      return jsonResponse(handleCreateLeaveRequest(body, ss));
+    }
+    if (action === "deleteLeaveRequest") {
+      return jsonResponse(handleDeleteLeaveRequest(body, ss));
     }
 
     return jsonResponse({ success: false, message: "Hành động (action) không hợp lệ!" });
@@ -2287,6 +2313,171 @@ function clearTestDirectives(ss) {
 /**
  * Trả về JSON Response chuẩn CORS
  */
+function getLeaveSheet(ss) {
+  ss = ss || SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEET_LEAVE_NAME);
+  if (!sheet || sheet.getLastRow() === 0) {
+    seedLeaveOnly(ss);
+    sheet = ss.getSheetByName(SHEET_LEAVE_NAME);
+  }
+  return sheet;
+}
+
+/**
+ * Khởi tạo tab NghiPhep với 12 cột chuẩn
+ */
+function seedLeaveOnly(ss) {
+  ss = ss || SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEET_LEAVE_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_LEAVE_NAME);
+  }
+  if (sheet.getLastRow() === 0) {
+    const headers = [
+      "Mã đơn",
+      "Thời gian gửi",
+      "Username",
+      "Họ và tên",
+      "Đơn vị / Tổ",
+      "Chức danh",
+      "Ngày nghỉ",
+      "Hình thức nghỉ",
+      "Buổi nghỉ",
+      "Số ngày",
+      "Lý do nghỉ",
+      "Trạng thái"
+    ];
+    sheet.appendRow(headers);
+    sheet.getRange(1, 1, 1, headers.length)
+      .setBackground("#0f766e")
+      .setFontColor("#ffffff")
+      .setFontWeight("bold")
+      .setHorizontalAlignment("center");
+    sheet.setFrozenRows(1);
+    const widths = [120, 145, 110, 180, 190, 140, 115, 115, 115, 85, 280, 120];
+    for (let i = 0; i < widths.length; i++) {
+      sheet.setColumnWidth(i + 1, widths[i]);
+    }
+  }
+  return sheet;
+}
+
+/**
+ * Lấy danh sách đăng ký nghỉ phép từ tab NghiPhep (mới nhất lên đầu)
+ */
+function handleGetLeaveRequests(ss) {
+  try {
+    const sheet = getLeaveSheet(ss);
+    const values = sheet.getDataRange().getDisplayValues();
+    const leaves = [];
+    for (let i = values.length - 1; i >= 1; i--) {
+      const r = values[i];
+      if (!r[0] && !r[3]) continue;
+      leaves.push({
+        id: r[0] || "",
+        timestamp: r[1] || "",
+        username: r[2] || "",
+        fullname: r[3] || "",
+        department: r[4] || "",
+        position: r[5] || "",
+        leaveDate: r[6] || "",
+        leaveType: r[7] || "Cả ngày",
+        session: r[8] || "Cả ngày",
+        days: parseFloat(r[9]) || (r[7] === "Nửa ngày" ? 0.5 : 1),
+        reason: r[10] || "",
+        status: r[11] || "Đã đăng ký"
+      });
+    }
+    return { success: true, total: leaves.length, data: leaves };
+  } catch (err) {
+    return { success: false, message: err.toString(), data: [] };
+  }
+}
+
+/**
+ * Ghi 1 đơn đăng ký nghỉ phép mới (1 ngày hoặc nửa ngày Sáng/Chiều)
+ */
+function handleCreateLeaveRequest(data, ss) {
+  try {
+    const sheet = getLeaveSheet(ss);
+    const now = new Date();
+    const timeStr = Utilities.formatDate(now, "Asia/Ho_Chi_Minh", "dd/MM/yyyy HH:mm");
+    const leaveId = data.id || ("NP-" + Utilities.formatDate(now, "Asia/Ho_Chi_Minh", "yyMMdd") + "-" + String(Math.floor(100 + Math.random() * 900)));
+
+    const leaveType = (data.leaveType === "Nửa ngày") ? "Nửa ngày" : "Cả ngày";
+    let session = "Cả ngày";
+    let days = 1;
+    if (leaveType === "Nửa ngày") {
+      session = (data.session === "Buổi chiều" || data.session === "Chiều") ? "Buổi chiều" : "Buổi sáng";
+      days = 0.5;
+    }
+
+    const row = [
+      leaveId,
+      timeStr,
+      sanitizeForSheet(data.username || ""),
+      sanitizeForSheet(data.fullname || ""),
+      sanitizeForSheet(data.department || ""),
+      sanitizeForSheet(data.position || ""),
+      sanitizeForSheet(data.leaveDate || ""),
+      leaveType,
+      session,
+      days,
+      sanitizeForSheet(data.reason || ""),
+      "Đã đăng ký"
+    ];
+
+    sheet.appendRow(row);
+    const newRow = sheet.getLastRow();
+    sheet.getRange(newRow, 1).setHorizontalAlignment("center").setFontWeight("bold");
+    sheet.getRange(newRow, 7, 1, 4).setHorizontalAlignment("center");
+    sheet.getRange(newRow, 12).setHorizontalAlignment("center");
+
+    return {
+      success: true,
+      message: "Đăng ký nghỉ phép thành công!",
+      data: {
+        id: leaveId,
+        timestamp: timeStr,
+        username: data.username || "",
+        fullname: data.fullname || "",
+        department: data.department || "",
+        position: data.position || "",
+        leaveDate: data.leaveDate || "",
+        leaveType: leaveType,
+        session: session,
+        days: days,
+        reason: data.reason || "",
+        status: "Đã đăng ký"
+      }
+    };
+  } catch (err) {
+    return { success: false, message: "Lỗi lưu đơn nghỉ phép: " + err.toString() };
+  }
+}
+
+/**
+ * Xóa / hủy 1 đơn đăng ký nghỉ phép theo Mã đơn
+ */
+function handleDeleteLeaveRequest(data, ss) {
+  try {
+    const sheet = getLeaveSheet(ss);
+    const values = sheet.getDataRange().getDisplayValues();
+    const targetId = (data.id || "").toString().trim();
+    if (!targetId) return { success: false, message: "Thiếu mã đơn nghỉ phép!" };
+
+    for (let i = 1; i < values.length; i++) {
+      if (values[i][0] === targetId) {
+        sheet.deleteRow(i + 1);
+        return { success: true, message: "Đã hủy đơn nghỉ phép " + targetId };
+      }
+    }
+    return { success: false, message: "Không tìm thấy đơn nghỉ phép " + targetId };
+  } catch (err) {
+    return { success: false, message: err.toString() };
+  }
+}
+
 function jsonResponse(data) {
   return ContentService.createTextOutput(JSON.stringify(data))
     .setMimeType(ContentService.MimeType.JSON);
