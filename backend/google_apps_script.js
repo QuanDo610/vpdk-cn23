@@ -2401,6 +2401,19 @@ function handleCreateLeaveRequest(data, ss) {
   try {
     const sheet = getLeaveSheet(ss);
     const now = new Date();
+    const todayIso = Utilities.formatDate(now, "Asia/Ho_Chi_Minh", "yyyy-MM-dd");
+    const rawDateStr = (data.leaveDate || "").toString().trim();
+    const dMatch = rawDateStr.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (dMatch) {
+      const targetIso = `${dMatch[3]}-${dMatch[2].padStart(2, "0")}-${dMatch[1].padStart(2, "0")}`;
+      if (targetIso < todayIso) {
+        return {
+          success: false,
+          message: "Không thể đăng ký nghỉ phép cho ngày trong quá khứ. Vui lòng liên hệ chị Tuyền để bổ sung trực tiếp trên Google Sheets!"
+        };
+      }
+    }
+
     const timeStr = Utilities.formatDate(now, "Asia/Ho_Chi_Minh", "dd/MM/yyyy HH:mm");
     const leaveId = data.id || ("NP-" + Utilities.formatDate(now, "Asia/Ho_Chi_Minh", "yyMMdd") + "-" + String(Math.floor(100 + Math.random() * 900)));
 

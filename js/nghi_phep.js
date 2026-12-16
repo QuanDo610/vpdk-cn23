@@ -32,7 +32,7 @@ function showLeaveToast(message, type = "success") {
     (type === "error" ? "bg-rose-600" : "bg-emerald-600");
   el.innerHTML = `<i class="fa-solid ${type === "error" ? "fa-circle-exclamation" : "fa-circle-check"}"></i><span>${escapeHtml(message)}</span>`;
   el.classList.remove("hidden");
-  setTimeout(() => el.classList.add("hidden"), 3500);
+  setTimeout(() => el.classList.add("hidden"), 4000);
 }
 
 function escapeHtml(str) {
@@ -50,20 +50,33 @@ function formatInputDateToVN(isoDate) {
   return `${d}/${m}/${y}`;
 }
 
+function parseLeaveDateObj(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+    const [y, m, d] = s.slice(0, 10).split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) {
+    return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+  }
+  return null;
+}
+
+function toISODate(dateObj) {
+  const yyyy = dateObj.getFullYear();
+  const mm = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const dd = String(dateObj.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 function getTodayVN() {
-  const now = new Date();
-  const dd = String(now.getDate()).padStart(2, "0");
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const yyyy = now.getFullYear();
-  return `${dd}/${mm}/${yyyy}`;
+  return formatInputDateToVN(getTodayISO());
 }
 
 function getTodayISO() {
-  const now = new Date();
-  const dd = String(now.getDate()).padStart(2, "0");
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const yyyy = now.getFullYear();
-  return `${yyyy}-${mm}-${dd}`;
+  return toISODate(new Date());
 }
 
 function switchLeaveTab(tab) {
@@ -117,12 +130,11 @@ function populateUserForm() {
 
 async function fetchLeaveRequests() {
   try {
-    const res = await fetch(`${LEAVE_SCRIPT_URL}?action=getLeaveRequests&_t=${Date.now()}`);
+    const res = await fetch(`${LEAVE_SCRIPT_URL}?action=getLeaveRequests&_t=${Date.now()}`, { cache: "no-store" });
     const json = await res.json();
     if (json && json.success && Array.isArray(json.data)) {
       allLeaves = json.data;
       localStorage.setItem(LOCAL_LEAVE_CACHE_KEY, JSON.stringify(allLeaves));
-      populateDeptFilter();
       renderLeaveTable();
       return;
     }
@@ -136,19 +148,46 @@ async function fetchLeaveRequests() {
       allLeaves = JSON.parse(cached) || [];
     }
   } catch (e) {}
-  populateDeptFilter();
   renderLeaveTable();
 }
 
-function populateDeptFilter() {
-  const sel = document.getElementById("filterLeaveDept");
-  if (!sel) return;
-  const currentVal = sel.value;
-  const depts = Array.from(new Set(allLeaves.map((x) => (x.department || "").trim()).filter(Boolean))).sort();
-  sel.innerHTML =
-    `<option value="">Tất cả Đơn vị / Tổ</option>` +
-    depts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("");
-  if (depts.includes(currentVal)) sel.value = currentVal;
+function applyQuickPeriod(period) {
+  const fromEl = document.getElementById("filterLeaveFromDate");
+  const toEl = document.getElementById("filterLeaveToDate");
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  document.querySelectorAll("[data-leave-period]").forEach((btn) => {
+    const isActive = btn.dataset.leavePeriod === period;
+    btn.className = isActive
+      ? "px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white transition"
+      : "px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition";
+  });
+
+  if (!fromEl || !toEl) return;
+  if (period === "today") {
+    const iso = toISODate(today);
+    fromEl.value = iso;
+    toEl.value = iso;
+  } else if (period === "week") {
+    const day = today.getDay(); // 0=CN, 1=T2..6=T7
+    const diffToMon = day === 0 ? -6 : 1 - day;
+    const mon = new Date(today);
+    mon.setDate(today.getDate() + diffToMon);
+    const sun = new Date(mon);
+    sun.setDate(mon.getDate() + 6);
+    fromEl.value = toISODate(mon);
+    toEl.value = toISODate(sun);
+  } else if (period === "month") {
+    const first = new Date(today.getFullYear(), today.getMonth(), 1);
+    const last = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+    fromEl.value = toISODate(first);
+    toEl.value = toISODate(last);
+  } else {
+    fromEl.value = "";
+    toEl.value = "";
+  }
+  renderLeaveTable();
 }
 
 function renderLeaveTable() {
@@ -159,41 +198,53 @@ function renderLeaveTable() {
   const statDays = document.getElementById("statLeaveDays");
 
   const todayVN = getTodayVN();
-  const todayCount = allLeaves.filter((x) => x.leaveDate === todayVN).length;
-  const totalDays = allLeaves.reduce((sum, x) => sum + (parseFloat(x.days) || (x.leaveType === "Nửa ngày" ? 0.5 : 1)), 0);
-
-  if (badge) badge.textContent = allLeaves.length;
-  if (statToday) statToday.textContent = todayCount;
-  if (statTotal) statTotal.textContent = allLeaves.length;
-  if (statDays) statDays.textContent = Number.isInteger(totalDays) ? totalDays : totalDays.toFixed(1);
+  const todayCount = allLeaves.filter((x) => {
+    const dObj = parseLeaveDateObj(x.leaveDate);
+    return dObj ? formatInputDateToVN(toISODate(dObj)) === todayVN : x.leaveDate === todayVN;
+  }).length;
 
   const keyword = (document.getElementById("filterLeaveSearch")?.value || "").trim().toLowerCase();
-  const deptFilter = document.getElementById("filterLeaveDept")?.value || "";
-  const typeFilter = document.getElementById("filterLeaveType")?.value || "";
+  const fromISO = document.getElementById("filterLeaveFromDate")?.value || "";
+  const toISO = document.getElementById("filterLeaveToDate")?.value || "";
+  const sortOrder = document.getElementById("sortLeaveOrder")?.value || "desc";
+
+  const fromDate = fromISO ? parseLeaveDateObj(fromISO) : null;
+  const toDate = toISO ? parseLeaveDateObj(toISO) : null;
 
   const filtered = allLeaves.filter((item) => {
-    if (deptFilter && item.department !== deptFilter) return false;
-    if (typeFilter && item.leaveType !== typeFilter) return false;
+    const dObj = parseLeaveDateObj(item.leaveDate);
+    if (fromDate && (!dObj || dObj < fromDate)) return false;
+    if (toDate && (!dObj || dObj > toDate)) return false;
     if (keyword) {
-      const hay = `${item.fullname} ${item.department} ${item.reason} ${item.leaveDate}`.toLowerCase();
+      const hay = `${item.fullname} ${item.department} ${item.leaveType} ${item.session} ${item.reason} ${item.leaveDate}`.toLowerCase();
       if (!hay.includes(keyword)) return false;
     }
     return true;
   });
 
+  // Sắp xếp theo Ngày nghỉ
+  filtered.sort((a, b) => {
+    const da = parseLeaveDateObj(a.leaveDate)?.getTime() || 0;
+    const db = parseLeaveDateObj(b.leaveDate)?.getTime() || 0;
+    return sortOrder === "asc" ? da - db : db - da;
+  });
+
+  const filteredDays = filtered.reduce((sum, x) => sum + (parseFloat(x.days) || (x.leaveType === "Nửa ngày" ? 0.5 : 1)), 0);
+  if (badge) badge.textContent = allLeaves.length;
+  if (statToday) statToday.textContent = todayCount;
+  if (statTotal) statTotal.textContent = filtered.length;
+  if (statDays) statDays.textContent = Number.isInteger(filteredDays) ? filteredDays : filteredDays.toFixed(1);
+
   if (!tbody) return;
   if (filtered.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="6" class="px-4 py-10 text-center text-slate-400">
-          Chưa có dữ liệu đăng ký nghỉ phép phù hợp.
+        <td colspan="5" class="px-4 py-10 text-center text-slate-400">
+          Chưa có dữ liệu đăng ký nghỉ phép phù hợp trong khoảng thời gian đã chọn.
         </td>
       </tr>`;
     return;
   }
-
-  const myUser = (currentLeaveUser?.username || "").toLowerCase();
-  const isAdmin = myUser === "quandtm";
 
   tbody.innerHTML = filtered
     .map((item) => {
@@ -206,14 +257,6 @@ function renderLeaveTable() {
              <i class="fa-solid fa-sun"></i> Cả ngày (1đ)
            </span>`;
 
-      const canDelete = isAdmin || (myUser && (item.username || "").toLowerCase() === myUser);
-      const actionHtml = canDelete
-        ? `<button type="button" data-delete-leave="${escapeHtml(item.id)}" title="Hủy đơn nghỉ phép này"
-             class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 text-xs font-bold transition">
-             <i class="fa-solid fa-trash-can"></i> Hủy
-           </button>`
-        : `<span class="text-slate-300 text-xs">—</span>`;
-
       return `
         <tr class="hover:bg-slate-50/80 transition">
           <td class="px-4 py-3 font-extrabold text-slate-800 whitespace-nowrap">${escapeHtml(item.leaveDate)}</td>
@@ -224,7 +267,6 @@ function renderLeaveTable() {
           <td class="px-4 py-3 text-slate-600">${escapeHtml(item.department)}</td>
           <td class="px-4 py-3 whitespace-nowrap">${badgeHtml}</td>
           <td class="px-4 py-3 text-slate-700 max-w-xs">${escapeHtml(item.reason)}</td>
-          <td class="px-4 py-3 text-center whitespace-nowrap">${actionHtml}</td>
         </tr>`;
     })
     .join("");
@@ -234,6 +276,7 @@ async function handleSubmitLeave(e) {
   e.preventDefault();
   const btn = document.getElementById("btnSubmitLeave");
   const isoDate = document.getElementById("leaveDate")?.value || "";
+  const todayISO = getTodayISO();
   const leaveType = document.querySelector('input[name="leaveType"]:checked')?.value || "Cả ngày";
   const session =
     leaveType === "Nửa ngày"
@@ -243,6 +286,14 @@ async function handleSubmitLeave(e) {
 
   if (!isoDate || !reason) {
     showLeaveToast("Vui lòng chọn ngày nghỉ và nhập lý do!", "error");
+    return;
+  }
+
+  if (isoDate < todayISO) {
+    showLeaveToast(
+      "Không thể đăng ký nghỉ phép cho ngày trong quá khứ. Vui lòng liên hệ chị Tuyền để bổ sung trực tiếp trên Google Sheets!",
+      "error"
+    );
     return;
   }
 
@@ -273,12 +324,11 @@ async function handleSubmitLeave(e) {
       allLeaves.unshift(json.data);
       localStorage.setItem(LOCAL_LEAVE_CACHE_KEY, JSON.stringify(allLeaves));
       document.getElementById("leaveReason").value = "";
-      populateDeptFilter();
       renderLeaveTable();
       showLeaveToast("Đăng ký nghỉ phép thành công!", "success");
       switchLeaveTab("list");
     } else {
-      throw new Error(json?.message || "Máy chủ chưa cập nhật API NghiPhep");
+      throw new Error(json?.message || "Không thể gửi đăng ký nghỉ phép");
     }
   } catch (err) {
     showLeaveToast(err.message || "Không thể gửi đăng ký nghỉ phép!", "error");
@@ -290,32 +340,17 @@ async function handleSubmitLeave(e) {
   }
 }
 
-async function handleDeleteLeave(leaveId) {
-  if (!leaveId || !confirm(`Bạn có chắc muốn hủy đơn nghỉ phép ${leaveId}?`)) return;
-  try {
-    const res = await fetch(LEAVE_SCRIPT_URL, {
-      method: "POST",
-      body: JSON.stringify({ action: "deleteLeaveRequest", id: leaveId })
-    });
-    const json = await res.json();
-    if (json && json.success) {
-      allLeaves = allLeaves.filter((x) => x.id !== leaveId);
-      localStorage.setItem(LOCAL_LEAVE_CACHE_KEY, JSON.stringify(allLeaves));
-      renderLeaveTable();
-      showLeaveToast(`Đã hủy đơn ${leaveId}`, "success");
-    } else {
-      showLeaveToast(json?.message || "Không thể hủy đơn!", "error");
-    }
-  } catch (err) {
-    showLeaveToast("Lỗi kết nối khi hủy đơn!", "error");
-  }
-}
-
 document.addEventListener("DOMContentLoaded", () => {
   populateUserForm();
 
   const dateInput = document.getElementById("leaveDate");
-  if (dateInput && !dateInput.value) dateInput.value = getTodayISO();
+  const todayISO = getTodayISO();
+  if (dateInput) {
+    dateInput.min = todayISO;
+    if (!dateInput.value || dateInput.value < todayISO) {
+      dateInput.value = todayISO;
+    }
+  }
 
   document.querySelectorAll('input[name="leaveType"]').forEach((radio) => {
     radio.addEventListener("change", toggleHalfDaySession);
@@ -334,13 +369,22 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("leaveForm")?.addEventListener("submit", handleSubmitLeave);
 
   document.getElementById("filterLeaveSearch")?.addEventListener("input", renderLeaveTable);
-  document.getElementById("filterLeaveDept")?.addEventListener("change", renderLeaveTable);
-  document.getElementById("filterLeaveType")?.addEventListener("change", renderLeaveTable);
+  document.getElementById("sortLeaveOrder")?.addEventListener("change", renderLeaveTable);
 
-  document.getElementById("leaveTableBody")?.addEventListener("click", (e) => {
-    const delBtn = e.target.closest("[data-delete-leave]");
-    if (delBtn) handleDeleteLeave(delBtn.dataset.deleteLeave);
+  document.querySelectorAll("[data-leave-period]").forEach((btn) => {
+    btn.addEventListener("click", () => applyQuickPeriod(btn.dataset.leavePeriod));
   });
+
+  ["filterLeaveFromDate", "filterLeaveToDate"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("change", () => {
+      document.querySelectorAll("[data-leave-period]").forEach((btn) => {
+        btn.className = "px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition";
+      });
+      renderLeaveTable();
+    });
+  });
+
+  document.getElementById("btnClearLeaveDateRange")?.addEventListener("click", () => applyQuickPeriod("all"));
 
   fetchLeaveRequests();
 });

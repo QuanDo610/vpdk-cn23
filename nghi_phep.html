@@ -133,6 +133,9 @@
               </label>
               <input type="date" id="leaveDate" required
                 class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-200 text-sm font-semibold text-slate-800 bg-white outline-none transition">
+              <p class="text-[11px] text-slate-500 mt-1.5">
+                <i class="fa-solid fa-circle-info text-rose-500 mr-1"></i> Chỉ cho phép đăng ký từ hôm nay trở đi. Trường hợp cần bổ sung ngày quá khứ hoặc hủy đơn, vui lòng liên hệ <strong>chị Tuyền</strong>.
+              </p>
             </div>
 
             <div id="halfDaySessionBox" class="hidden">
@@ -228,21 +231,40 @@
         </div>
       </div>
 
-      <!-- Bộ lọc -->
-      <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div class="relative">
-          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-          <input type="text" id="filterLeaveSearch" placeholder="Tìm theo tên cán bộ, lý do..."
-            class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm outline-none focus:border-blue-500">
+      <!-- Bộ lọc theo Từ khóa & Thời gian (Ngày / Tuần / Tháng / Từ ngày - Đến ngày) -->
+      <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs space-y-3">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+          <div class="relative lg:col-span-5">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="text" id="filterLeaveSearch" placeholder="Tìm theo tên, tổ/đơn vị, hình thức (cả ngày/sáng/chiều), lý do..."
+              class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm outline-none focus:border-blue-500">
+          </div>
+          <div class="lg:col-span-4 flex flex-wrap items-center gap-1.5" id="leaveQuickPeriodGroup">
+            <button type="button" data-leave-period="all" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white transition">Tất cả</button>
+            <button type="button" data-leave-period="today" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Hôm nay</button>
+            <button type="button" data-leave-period="week" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Tuần này</button>
+            <button type="button" data-leave-period="month" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Tháng này</button>
+          </div>
+          <div class="lg:col-span-3 flex items-center gap-2">
+            <select id="sortLeaveOrder" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-white outline-none focus:border-blue-500 font-semibold text-slate-700">
+              <option value="desc">Sắp xếp: Ngày nghỉ mới nhất</option>
+              <option value="asc">Sắp xếp: Ngày nghỉ tăng dần</option>
+            </select>
+          </div>
         </div>
-        <select id="filterLeaveDept" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-white outline-none focus:border-blue-500">
-          <option value="">Tất cả Đơn vị / Tổ</option>
-        </select>
-        <select id="filterLeaveType" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-white outline-none focus:border-blue-500">
-          <option value="">Tất cả hình thức nghỉ</option>
-          <option value="Cả ngày">Nghỉ cả ngày (1 ngày)</option>
-          <option value="Nửa ngày">Nghỉ nửa ngày (0.5 ngày)</option>
-        </select>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-bold text-slate-600"><i class="fa-regular fa-calendar mr-1 text-rose-600"></i>Từ ngày:</span>
+            <input type="date" id="filterLeaveFromDate" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-white outline-none focus:border-blue-500">
+            <span class="font-bold text-slate-600">Đến ngày:</span>
+            <input type="date" id="filterLeaveToDate" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-white outline-none focus:border-blue-500">
+            <button type="button" id="btnClearLeaveDateRange" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition">Xóa lọc ngày</button>
+          </div>
+          <div class="text-[11px] text-slate-500">
+            <i class="fa-solid fa-lock text-amber-600 mr-1"></i> Muốn sửa hoặc hủy đơn đã gửi, vui lòng liên hệ <strong>chị Tuyền</strong> để điều chỉnh trên Google Sheets.
+          </div>
+        </div>
       </div>
 
       <!-- Bảng dữ liệu -->
@@ -256,12 +278,11 @@
                 <th class="px-4 py-3">Đơn vị / Tổ</th>
                 <th class="px-4 py-3">Hình thức</th>
                 <th class="px-4 py-3">Lý do</th>
-                <th class="px-4 py-3 text-center">Thao tác</th>
               </tr>
             </thead>
             <tbody id="leaveTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm">
               <tr>
-                <td colspan="6" class="px-4 py-10 text-center text-slate-400">
+                <td colspan="5" class="px-4 py-10 text-center text-slate-400">
                   <i class="fa-solid fa-spinner fa-spin mr-1"></i> Đang tải danh sách nghỉ phép...
                 </td>
               </tr>
