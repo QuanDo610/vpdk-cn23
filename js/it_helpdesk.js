@@ -958,7 +958,19 @@ function openTicketDetail(ticketId) {
   const imgBox = document.getElementById("detailImageBox");
   const imgPrev = document.getElementById("detailImagePreview");
   if (ticket.imageUrl && ticket.imageUrl.trim() && ticket.imageUrl !== "Xem ảnh chụp lỗi") {
-    if (imgPrev) imgPrev.src = ticket.imageUrl;
+    if (imgPrev) {
+      const previewUrl = getDrivePreviewImageUrl(ticket.imageUrl);
+      imgPrev.dataset.fallbackAttempted = "0";
+      imgPrev.onerror = function() {
+        if (this.dataset.fallbackAttempted === "1") return;
+        this.dataset.fallbackAttempted = "1";
+        const match = (ticket.imageUrl || "").match(/\/d\/([a-zA-Z0-9_-]+)/) || (ticket.imageUrl || "").match(/id=([a-zA-Z0-9_-]+)/);
+        if (match && match[1]) {
+          this.src = `https://drive.google.com/thumbnail?id=${match[1]}&sz=w800`;
+        }
+      };
+      imgPrev.src = previewUrl;
+    }
     if (imgBox) imgBox.classList.remove("hidden");
   } else {
     if (imgBox) imgBox.classList.add("hidden");
@@ -982,6 +994,16 @@ function openImageViewerFromDetail() {
 }
 
 // 10. MODAL XEM ẢNH PHÓNG TO
+function getDrivePreviewImageUrl(rawUrl) {
+  const url = (rawUrl || "").trim();
+  if (!url || url.startsWith("data:image/")) return url;
+  const driveMatch = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/id=([a-zA-Z0-9_-]+)/);
+  if (driveMatch && driveMatch[1]) {
+    return `https://lh3.googleusercontent.com/d/${driveMatch[1]}`;
+  }
+  return url;
+}
+
 function openImageViewer(encodedUrl, encodedId) {
   let rawUrl = decodeURIComponent(encodedUrl || "").trim();
   const id = decodeURIComponent(encodedId || "").trim();
