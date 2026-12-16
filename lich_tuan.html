@@ -110,8 +110,7 @@
         </button>
       </div>
 
-      <!-- ==================== TAB 1: BẢNG LỊCH TUẦN + CỘT NGHỈ PHÉP HÔM NAY (OFFLINE) ==================== -->
-      <div id="scheduleListLayout" class="schedule-list-layout">
+      <!-- ==================== TAB 1: BẢNG LỊCH TUẦN TOÀN MÀN HÌNH (RỘNG 100% - CHỐNG TRƯỢT NGANG) ==================== -->
       <section id="listSection" class="card table-card w-full">
         <div class="card-header table-header-flex">
           <div>
@@ -127,6 +126,33 @@
               <svg class="btn-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
               <span>Tải từ server</span>
             </button>
+            <!-- Bong bóng Popover: Danh sách đang nghỉ phép hôm nay (không làm xô lệch bảng) -->
+            <div class="leave-popover-wrapper" id="leavePopoverWrapper">
+              <button type="button" id="btnTodayLeavePopover" class="leave-popover-btn" aria-expanded="false" title="Xem nhanh cán bộ đang nghỉ phép hôm nay">
+                <i class="fa-solid fa-user-clock"></i>
+                <span>Nghỉ phép hôm nay</span>
+                <span class="leave-popover-badge" id="todayLeaveCount">0</span>
+                <i class="fa-solid fa-chevron-down leave-popover-caret"></i>
+              </button>
+              <div class="leave-popover-menu" id="leavePopoverMenu">
+                <div class="today-leave-header">
+                  <div>
+                    <h3><i class="fa-solid fa-user-clock"></i> Đang Nghỉ Phép Hôm Nay</h3>
+                    <p class="today-leave-date" id="todayLeaveDateLabel">Hôm nay</p>
+                  </div>
+                  <span class="today-leave-realtime-tag" id="todayLeaveRealtimeTag">Real-time</span>
+                </div>
+                <div class="today-leave-body" id="todayLeaveList">
+                  <div class="today-leave-empty">Đang tải danh sách nghỉ phép...</div>
+                </div>
+                <div class="today-leave-footer">
+                  <a href="nghi_phep.html" class="today-leave-link-btn">
+                    <i class="fa-solid fa-calendar-minus"></i>
+                    <span>Đăng ký / Xem tất cả Nghỉ phép</span>
+                  </a>
+                </div>
+              </div>
+            </div>
             <button type="button" id="btnExportWord" class="btn btn-success" title="Xuất file Lịch tuần chuẩn Nghị định 30">
               <svg class="btn-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
               <span><strong>Xuất Lịch tuần Word</strong></span>
@@ -171,27 +197,6 @@
           </div>
         </div>
       </section>
-
-      <!-- Cột kế bên: Danh sách cán bộ đang nghỉ phép hôm nay (Offline) -->
-      <aside id="todayLeaveSidebar" class="card today-leave-sidebar">
-        <div class="today-leave-header">
-          <div>
-            <h3><i class="fa-solid fa-user-clock text-rose-600"></i> Đang Nghỉ Phép Hôm Nay</h3>
-            <p class="today-leave-date" id="todayLeaveDateLabel">Hôm nay</p>
-          </div>
-          <span class="today-leave-count" id="todayLeaveCount">0 người</span>
-        </div>
-        <div class="today-leave-body" id="todayLeaveList">
-          <div class="today-leave-empty">Đang tải danh sách nghỉ phép...</div>
-        </div>
-        <div class="today-leave-footer">
-          <a href="nghi_phep.html" class="today-leave-link-btn">
-            <i class="fa-solid fa-calendar-minus"></i>
-            <span>Đăng ký / Xem tất cả Nghỉ phép</span>
-          </a>
-        </div>
-      </aside>
-      </div>
 
       <!-- ==================== TAB 2: FORM ĐĂNG KÝ LỊCH TUẦN (RỘNG RÃI & THOÁNG ĐÃNG) ==================== -->
       <section id="formSection" class="card form-card form-card-container">

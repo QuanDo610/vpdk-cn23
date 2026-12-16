@@ -2252,7 +2252,6 @@ function escapeHtml(string) {
  * =========================================================================
  */
 function switchScheduleTab(tab) {
-  const listLayout = document.getElementById("scheduleListLayout");
   const listSec = document.getElementById("listSection");
   const formSec = document.getElementById("formSection");
   const btnList = document.getElementById("tabBtnScheduleList");
@@ -2260,14 +2259,12 @@ function switchScheduleTab(tab) {
   if (!listSec || !formSec) return;
 
   if (tab === "form") {
-    if (listLayout) listLayout.style.display = "none";
     listSec.style.display = "none";
     formSec.style.display = "block";
     if (btnList) btnList.classList.remove("active");
     if (btnForm) btnForm.classList.add("active");
     window.scrollTo({ top: 0, behavior: "smooth" });
   } else {
-    if (listLayout) listLayout.style.display = "";
     listSec.style.display = "block";
     formSec.style.display = "none";
     if (btnList) btnList.classList.add("active");
@@ -2275,25 +2272,56 @@ function switchScheduleTab(tab) {
   }
 }
 
+function normalizeLeaveDateVN(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+    const [y, m, d] = s.slice(0, 10).split("-");
+    return `${d}/${m}/${y}`;
+  }
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) {
+    return `${m[1].padStart(2, "0")}/${m[2].padStart(2, "0")}/${m[3]}`;
+  }
+  return s;
+}
+
+function isLeaveActiveRightNow(session, hourNow) {
+  if (session === "Cả ngày") return true;
+  if (session === "Buổi sáng") return hourNow < 12;
+  if (session === "Buổi chiều") return hourNow >= 12;
+  return true;
+}
+
 /**
- * Tải & hiển thị danh sách cán bộ đang nghỉ phép hôm nay (Offline) ở cột kế bên Lịch Tuần
+ * Tải & đồng bộ real-time danh sách cán bộ đang nghỉ phép hôm nay
  */
-async function fetchTodayOfflineLeaves() {
+let lastLeaveFetchAt = 0;
+async function fetchTodayOfflineLeaves(force = false) {
   const listEl = document.getElementById("todayLeaveList");
   const countEl = document.getElementById("todayLeaveCount");
   const dateLabelEl = document.getElementById("todayLeaveDateLabel");
+  const tagEl = document.getElementById("todayLeaveRealtimeTag");
   if (!listEl) return;
+
+  const nowMs = Date.now();
+  if (!force && nowMs - lastLeaveFetchAt < 3000) return;
+  lastLeaveFetchAt = nowMs;
 
   const now = new Date();
   const todayVN = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
-  if (dateLabelEl) dateLabelEl.textContent = `Ngày ${todayVN}`;
+  const currentPeriod = now.getHours() < 12 ? "Buổi sáng" : "Buổi chiều";
+  if (dateLabelEl) dateLabelEl.textContent = `Hôm nay ${todayVN} (${currentPeriod})`;
 
   let leaves = [];
   try {
-    const res = await fetch(`${googleScriptUrl}?action=getLeaveRequests&_t=${Date.now()}`);
+    const res = await fetch(`${googleScriptUrl}?action=getLeaveRequests&_t=${Date.now()}`, { cache: "no-store" });
     const json = await res.json();
     if (json && json.success && Array.isArray(json.data)) {
       leaves = json.data;
+      try {
+        localStorage.setItem("VPDK_CN23_LEAVE_LIST", JSON.stringify(leaves));
+      } catch (eCache) {}
     }
   } catch (e) {
     try {
@@ -2302,30 +2330,42 @@ async function fetchTodayOfflineLeaves() {
     } catch (e2) {}
   }
 
-  const todayLeaves = leaves.filter((item) => (item.leaveDate || "").trim() === todayVN);
-  if (countEl) countEl.textContent = `${todayLeaves.length} người`;
+  const syncTimeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+  if (tagEl) tagEl.textContent = `Sync ${syncTimeStr}`;
+
+  const todayLeaves = leaves.filter((item) => normalizeLeaveDateVN(item.leaveDate) === todayVN);
+  if (countEl) countEl.textContent = `${todayLeaves.length}`;
 
   if (todayLeaves.length === 0) {
     listEl.innerHTML = `<div class="today-leave-empty">Hôm nay chưa có cán bộ nào đăng ký nghỉ phép.</div>`;
     return;
   }
 
-  // Sắp xếp: Cả ngày -> Buổi sáng -> Buổi chiều
-  const orderMap = { "Cả ngày": 1, "Buổi sáng": 2, "Buổi chiều": 3 };
-  todayLeaves.sort((a, b) => (orderMap[a.session] || 1) - (orderMap[b.session] || 1));
+  const hourNow = now.getHours();
+  todayLeaves.sort((a, b) => {
+    const sessA = a.session || (a.leaveType === "Nửa ngày" ? "Buổi sáng" : "Cả ngày");
+    const sessB = b.session || (b.leaveType === "Nửa ngày" ? "Buổi sáng" : "Cả ngày");
+    const activeA = isLeaveActiveRightNow(sessA, hourNow) ? 0 : 1;
+    const activeB = isLeaveActiveRightNow(sessB, hourNow) ? 0 : 1;
+    if (activeA !== activeB) return activeA - activeB;
+    const orderMap = { "Cả ngày": 1, "Buổi sáng": 2, "Buổi chiều": 3 };
+    return (orderMap[sessA] || 1) - (orderMap[sessB] || 1);
+  });
 
   listEl.innerHTML = todayLeaves
     .map((item) => {
       const session = item.session || (item.leaveType === "Nửa ngày" ? "Buổi sáng" : "Cả ngày");
+      const activeNow = isLeaveActiveRightNow(session, hourNow);
       let badgeClass = "leave-badge-full";
       if (session === "Buổi sáng") badgeClass = "leave-badge-morning";
       else if (session === "Buổi chiều") badgeClass = "leave-badge-afternoon";
 
+      const statusText = activeNow ? `${session} • Đang nghỉ` : session;
       return `
-        <div class="leave-person-card">
+        <div class="leave-person-card ${activeNow ? "is-active-now" : ""}">
           <div class="leave-person-top">
             <span class="leave-person-name">${escapeHtml(item.fullname || "Cán bộ")}</span>
-            <span class="leave-badge ${badgeClass}">${escapeHtml(session)}</span>
+            <span class="leave-badge ${badgeClass}">${escapeHtml(statusText)}</span>
           </div>
           <div class="leave-person-dept">${escapeHtml(item.department || "Chi nhánh 23")}</div>
           ${item.reason ? `<div class="leave-person-reason">${escapeHtml(item.reason)}</div>` : ""}
@@ -2336,8 +2376,38 @@ async function fetchTodayOfflineLeaves() {
 
 // Gán lắng nghe sự kiện Tab & Form chuyển tab tự động
 document.addEventListener("DOMContentLoaded", () => {
-  fetchTodayOfflineLeaves();
-  document.getElementById("btnRefreshList")?.addEventListener("click", fetchTodayOfflineLeaves);
+  fetchTodayOfflineLeaves(true);
+  document.getElementById("btnRefreshList")?.addEventListener("click", () => fetchTodayOfflineLeaves(true));
+
+  const popoverWrap = document.getElementById("leavePopoverWrapper");
+  const popoverBtn = document.getElementById("btnTodayLeavePopover");
+  if (popoverWrap && popoverBtn) {
+    popoverBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const isOpen = popoverWrap.classList.toggle("open");
+      popoverBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      if (isOpen) fetchTodayOfflineLeaves(true);
+    });
+    popoverWrap.addEventListener("mouseenter", () => fetchTodayOfflineLeaves(false));
+    document.addEventListener("click", (e) => {
+      if (!popoverWrap.contains(e.target)) {
+        popoverWrap.classList.remove("open");
+        popoverBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
+  // Đồng bộ real-time mỗi 15 giây khi tab đang mở & ngay khi quay lại tab
+  setInterval(() => {
+    if (!document.hidden) fetchTodayOfflineLeaves(true);
+  }, 15000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) fetchTodayOfflineLeaves(true);
+  });
+  window.addEventListener("focus", () => fetchTodayOfflineLeaves(false));
+  window.addEventListener("storage", (e) => {
+    if (e.key === "VPDK_CN23_LEAVE_LIST") fetchTodayOfflineLeaves(true);
+  });
   document.addEventListener("click", (e) => {
     const tabBtn = e.target.closest("[data-tab-action]");
     if (tabBtn) {
