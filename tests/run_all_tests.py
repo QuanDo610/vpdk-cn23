@@ -421,7 +421,7 @@ class TestRunner:
                 // Intercept fetch to mock GAS response smoothly
                 const originalFetch = window.fetch;
                 window.fetch = async (url, opts) => {
-                    if (typeof url === 'string' && url.includes('AKfycbxLjARkYWp2TegCCdMcfVc3W6qQm6PmhFz71-y8zB_xFXxXbRXpsUhk6aPbJtqVqUHE')) {
+                    if (typeof url === 'string' && url.includes('AKfycbyKs6gr2Ee_upTnHcsgJXZe2-acIcSjdrQGwpWrD5pBgS5lK_hqylzoVbPa4ZXlb0nE')) {
                         return {
                             json: async () => ({
                                 success: true,

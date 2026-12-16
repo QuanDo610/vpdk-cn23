@@ -7,7 +7,7 @@
  */
 
 // 1. KẾT NỐI SERVER APPS SCRIPT
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxLjARkYWp2TegCCdMcfVc3W6qQm6PmhFz71-y8zB_xFXxXbRXpsUhk6aPbJtqVqUHE/exec";
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyKs6gr2Ee_upTnHcsgJXZe2-acIcSjdrQGwpWrD5pBgS5lK_hqylzoVbPa4ZXlb0nE/exec";
 
 // Biến toàn cục lưu danh sách Ticket và thông tin máy
 let currentTickets = [];

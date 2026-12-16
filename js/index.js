@@ -23,7 +23,7 @@ function escapeHtml(str) {
  */
 
 // Endpoint kết nối trực tiếp đến Google Apps Script & Google Sheets
-const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxLjARkYWp2TegCCdMcfVc3W6qQm6PmhFz71-y8zB_xFXxXbRXpsUhk6aPbJtqVqUHE/exec";
+const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyKs6gr2Ee_upTnHcsgJXZe2-acIcSjdrQGwpWrD5pBgS5lK_hqylzoVbPa4ZXlb0nE/exec";
 
 // ==================== TOAST NOTIFICATION ====================
 function showToast(message, type = "info") {

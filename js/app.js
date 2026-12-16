@@ -16,7 +16,7 @@ const STORAGE_KEYS = {
 const INITIAL_DEMO_SCHEDULE = [];
 
 // Đường link Google Apps Script chính thức mặc định của hệ thống
-const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxLjARkYWp2TegCCdMcfVc3W6qQm6PmhFz71-y8zB_xFXxXbRXpsUhk6aPbJtqVqUHE/exec";
+const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyKs6gr2Ee_upTnHcsgJXZe2-acIcSjdrQGwpWrD5pBgS5lK_hqylzoVbPa4ZXlb0nE/exec";
 
 // Trạng thái ứng dụng
 let currentUser = null;

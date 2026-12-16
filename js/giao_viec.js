@@ -68,7 +68,7 @@ async function syncStaffFromCloud() {
 
 const STORAGE_KEY_TASKS = "CN23_TASK_ASSIGNMENTS_V1";
 const STORAGE_KEY_DIRECTIVES = "CN23_DIRECTIVES_V4";
-const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxLjARkYWp2TegCCdMcfVc3W6qQm6PmhFz71-y8zB_xFXxXbRXpsUhk6aPbJtqVqUHE/exec";
+const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyKs6gr2Ee_upTnHcsgJXZe2-acIcSjdrQGwpWrD5pBgS5lK_hqylzoVbPa4ZXlb0nE/exec";
 
 function getScriptUrl() {
   const saved = localStorage.getItem("vpdk_script_url") || localStorage.getItem("CN23_SCRIPT_URL");
